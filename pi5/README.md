@@ -2,7 +2,14 @@
 
 A passive worker. The Raspberry Pi 5 sits idle until the STM32 rule engine publishes a `start` command, then it spins up a GStreamer pipeline that runs YOLO on the Hailo-8 NPU for 30 seconds, deduplicates detections by tracker id, and publishes a single `vision_result` summary back to MQTT.
 
-Target species in `TARGET_CLASSES` are `Platalea_minor` (黑面琵鷺) and `Tringa_totanus` (紅腳鷸); change these to whatever your model was trained on.
+Target classes and the detection threshold are read at startup from a JSON file pointed to by the `LABELS_PATH` env var. Two example label files are included:
+
+| File | Classes | Threshold | Matching model |
+|---|---|---|---|
+| `labels_3nc.json` (default) | `Anatidae` (雁鴨科), `Aedea cinerea` (蒼鷺), `Turtle` (龜) | 0.4 | `yolov8n_3nc.hef` |
+| `labels.json` | `Platalea_minor` (黑面琵鷺), `Tringa_totanus` (紅腳鷸) | 0.7 | `yolov11s.hef` / `yolov8s_2nc.hef` |
+
+To swap models, change `HAILO_MODEL_PATH` and `LABELS_PATH` in `.env`. No source edits.
 
 ## Hardware / system
 
@@ -31,9 +38,9 @@ $EDITOR ../.env       # MQTT_BROKER, PI5_DEVICE_ID, HAILO_MODEL_PATH, ...
 
 ## Models
 
-`.hef` files are not committed (they total ~150 MB and are produced from your training run). Drop your compiled model under `models/` and point `HAILO_MODEL_PATH` in `.env` at it.
+`.hef` files are not committed (each is 10–30 MB and they are produced from your training run). Drop your compiled model into `models/` and point `HAILO_MODEL_PATH` in `.env` at it. The default `.env.example` assumes `models/yolov8n_3nc.hef` paired with `labels_3nc.json`.
 
-If you want to publish your own models for others to download, attach them to a GitHub Release on this repo and reference the release URL in your project notes.
+To publish models for others to fetch, attach them to a GitHub Release on this repo and document the URL here.
 
 ## Running
 

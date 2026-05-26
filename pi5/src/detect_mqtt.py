@@ -48,8 +48,16 @@ TOPIC_STATUS = os.environ.get("PI5_STATUS_TOPIC", f"/device/{DEVICE_ID}/status")
 
 INFERENCE_DURATION_SEC = 30
 HEARTBEAT_INTERVAL_SEC = 30
-CONFIDENCE_THRESHOLD = 0.7
-TARGET_CLASSES = ["Platalea_minor", "Tringa_totanus"]
+
+# Classes + threshold come from a JSON file so you can swap models without
+# editing source. The file shape is:
+#     { "detection_threshold": 0.4, "max_boxes": 100,
+#       "labels": ["unlabeled", "ClassA", "ClassB", ...] }
+LABELS_PATH = os.environ.get("LABELS_PATH", "./labels_3nc.json")
+with open(LABELS_PATH, "r", encoding="utf-8") as _f:
+    _labels_cfg = json.load(_f)
+CONFIDENCE_THRESHOLD = float(_labels_cfg.get("detection_threshold", 0.5))
+TARGET_CLASSES = [lbl for lbl in _labels_cfg["labels"] if lbl != "unlabeled"]
 
 LOG_DIR = "./log"
 os.makedirs(LOG_DIR, exist_ok=True)

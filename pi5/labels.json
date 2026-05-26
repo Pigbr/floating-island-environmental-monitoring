@@ -1,0 +1,9 @@
+{
+    "detection_threshold": 0.7,
+    "max_boxes":100,
+    "labels": [
+      "unlabeled",
+      "Platalea_minor",
+      "Tringa_totanus"
+    ]
+}

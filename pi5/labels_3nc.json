@@ -1,0 +1,10 @@
+{
+    "detection_threshold": 0.4,
+    "max_boxes":100,
+    "labels": [
+      "unlabeled",
+      "Anatidae",
+      "Aedea cinerea",
+      "Turtle"
+    ]
+}
