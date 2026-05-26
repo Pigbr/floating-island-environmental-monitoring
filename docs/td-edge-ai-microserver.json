@@ -6,9 +6,10 @@
       "saref": "https://w3id.org/saref#"
     }
   ],
-  "id": "urn:dev:mac:pi5-edge-server-01",
+  "id": "urn:dev:ops:pi5-01",
   "title": "Edge AI Micro-Server",
   "@type": ["Thing", "saref:Device"],
+  "functionality_tags": ["vision", "security", "ai-inference"],
   "securityDefinitions": {
     "basic_sc": {
       "scheme": "basic",
@@ -25,7 +26,7 @@
       "forms": [
         {
           "href": "mqtt://${MQTT_BROKER}:${MQTT_PORT}",
-          "mqv:filter": "building/pi5/properties/cpu_temperature",
+          "mqv:filter": "/pi5-01/telemetry/cpu_temperature",
           "op": "observeproperty",
           "mqv:retain": true
         }
@@ -42,7 +43,7 @@
       "forms": [
         {
           "href": "mqtt://${MQTT_BROKER}:${MQTT_PORT}",
-          "mqv:filter": "building/pi5/properties/battery_level",
+          "mqv:filter": "/pi5-01/telemetry/battery_level",
           "contentType": "application/json",
           "op": "observeproperty",
           "mqv:retain": true
@@ -53,10 +54,17 @@
   "actions": {
     "start_vision_inference": {
       "title": "Start RTSP Inference",
+      "input": {
+        "type": "object",
+        "properties": {
+          "op": { "type": "string", "enum": ["start", "stop"] },
+          "model": { "type": "string", "default": "bird_detection" }
+        }
+      },
       "forms": [
         {
           "href": "mqtt://${MQTT_BROKER}:${MQTT_PORT}",
-          "mqv:topic": "building/pi5/actions/start_inference",
+          "mqv:topic": "/pi5-01/commands/inference",
           "op": "invokeaction",
           "mqv:qos": 0
         }
@@ -68,15 +76,12 @@
       "title": "Final AI Recognition Result",
       "data": {
         "type": "object",
-        "properties": {
-          "species": { "type": "string" },
-          "count": { "type": "integer" }
-        }
+        "additionalProperties": { "type": "integer" }
       },
       "forms": [
         {
           "href": "mqtt://${MQTT_BROKER}:${MQTT_PORT}",
-          "mqv:filter": "building/pi5/events/recognition_result",
+          "mqv:filter": "/pi5-01/telemetry/vision_result",
           "op": "subscribeevent",
           "mqv:qos": 1
         }

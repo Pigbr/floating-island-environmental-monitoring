@@ -6,9 +6,10 @@
       "saref": "https://w3id.org/saref#"
     }
   ],
-  "id": "urn:dev:mac:stm32-acoustic-sentinel-01",
+  "id": "urn:dev:ops:stm32-01",
   "title": "Acoustic Edge Sentinel",
   "@type": ["Thing", "saref:Sensor"],
+  "functionality_tags": ["environmental", "security", "edge-logic"],
   "securityDefinitions": {
     "basic_sc": {
       "scheme": "basic",
@@ -25,7 +26,7 @@
       "forms": [
         {
           "href": "mqtt://${MQTT_BROKER}:${MQTT_PORT}",
-          "mqv:filter": "floating_island/stm32/properties/temperature",
+          "mqv:filter": "/stm32-01/properties/temperature",
           "op": "observeproperty",
           "mqv:retain": true
         }
@@ -39,7 +40,7 @@
       "forms": [
         {
           "href": "mqtt://${MQTT_BROKER}:${MQTT_PORT}",
-          "mqv:filter": "floating_island/stm32/properties/humidity",
+          "mqv:filter": "/stm32-01/properties/humidity",
           "op": "observeproperty",
           "mqv:retain": true
         }
@@ -53,7 +54,7 @@
       "forms": [
         {
           "href": "mqtt://${MQTT_BROKER}:${MQTT_PORT}",
-          "mqv:filter": "floating_island/stm32/properties/pressure",
+          "mqv:filter": "/stm32-01/properties/pressure",
           "op": "observeproperty",
           "mqv:retain": true
         }
@@ -67,7 +68,7 @@
       "forms": [
         {
           "href": "mqtt://${MQTT_BROKER}:${MQTT_PORT}",
-          "mqv:filter": "floating_island/stm32/properties/illuminance",
+          "mqv:filter": "/stm32-01/properties/illuminance",
           "op": "observeproperty",
           "mqv:retain": true
         }
@@ -81,7 +82,7 @@
       "forms": [
         {
           "href": "mqtt://${MQTT_BROKER}:${MQTT_PORT}",
-          "mqv:filter": "floating_island/stm32/properties/pm25",
+          "mqv:filter": "/stm32-01/properties/pm25",
           "op": "observeproperty",
           "mqv:retain": true
         }
@@ -146,7 +147,7 @@
       "forms": [
         {
           "href": "mqtt://${MQTT_BROKER}:${MQTT_PORT}",
-          "mqv:topic": "floating_island/stm32/actions/trigger_config",
+          "mqv:topic": "/stm32-01/commands/trigger",
           "op": "invokeaction",
           "mqv:qos": 1
         }
@@ -160,7 +161,7 @@
       "forms": [
         {
           "href": "mqtt://${MQTT_BROKER}:${MQTT_PORT}",
-          "mqv:filter": "floating_island/stm32/events/audio_trigger",
+          "mqv:filter": "/stm32-01/events/audio_trigger",
           "op": "subscribeevent",
           "mqv:qos": 0
         }
@@ -175,7 +176,7 @@
       "forms": [
         {
           "href": "mqtt://${MQTT_BROKER}:${MQTT_PORT}",
-          "mqv:filter": "floating_island/stm32/events/motion_trigger",
+          "mqv:filter": "/stm32-01/events/motion_trigger",
           "op": "subscribeevent",
           "mqv:qos": 0
         }

@@ -45,6 +45,7 @@ class DeviceSchema(BaseModel):
     functionality_tags: List[str] = Field(default=[])
     telemetry: Dict[str, Any] = Field(default={})
     commands: Dict[str, Any] = Field(default={})
+    events: Dict[str, Any] = Field(default={})
     last_seen: Optional[datetime] = None
 
 
@@ -62,26 +63,104 @@ def on_connect(client, userdata, flags, reason_code, properties):
         print("MQTT ready: subscribed to registration + status topics")
 
 
+def _extract_topic(form_list):
+    """Return the first MQTT topic found in a WoT forms[] array.
+
+    The MQTT binding template (mqv:filter for observe/subscribe forms,
+    mqv:topic for invoke forms) is the canonical place to put the topic.
+    """
+    for form in form_list or []:
+        topic = form.get("mqv:filter") or form.get("mqv:topic")
+        if topic:
+            return topic
+    return None
+
+
+def parse_registration(data: dict) -> dict | None:
+    """Accept either the old simple format or a W3C WoT Thing Description.
+
+    Returns a dict shaped like the registry's MongoDB document, or None
+    if the payload is not recognisable as a registration.
+    """
+    # ----- W3C WoT TD shape (has "id" + properties/actions) -----
+    if "id" in data and ("properties" in data or "actions" in data):
+        raw_id = data["id"]
+        device_id = raw_id.split(":")[-1] if ":" in raw_id else raw_id
+
+        type_list = data.get("@type", [])
+        if isinstance(type_list, str):
+            type_list = [type_list]
+        has_props = bool(data.get("properties"))
+        has_actions = bool(data.get("actions"))
+        if has_props and has_actions:
+            role = "hybrid"
+        elif has_actions:
+            role = "edge_ai" if "saref:Device" in type_list else "actuator"
+        elif has_props:
+            role = "sensor"
+        else:
+            role = "device"
+
+        telemetry = {}
+        for name, prop in data.get("properties", {}).items():
+            telemetry[name] = {
+                "topic": _extract_topic(prop.get("forms")),
+                "unit": prop.get("unit"),
+                "description": prop.get("description") or prop.get("title"),
+            }
+
+        commands = {}
+        for name, action in data.get("actions", {}).items():
+            commands[name] = {
+                "topic": _extract_topic(action.get("forms")),
+                "description": action.get("description") or action.get("title"),
+            }
+
+        events = {}
+        for name, event in data.get("events", {}).items():
+            events[name] = {
+                "topic": _extract_topic(event.get("forms")),
+                "description": event.get("title"),
+            }
+
+        return {
+            "device_id": device_id,
+            "title": data.get("title", "Unknown"),
+            "role": role,
+            "functionality_tags": data.get("functionality_tags", []),
+            "telemetry": telemetry,
+            "commands": commands,
+            "events": events,
+        }
+
+    # ----- old simple format -----
+    if "device_id" in data:
+        return {
+            "device_id": data["device_id"],
+            "title": data.get("title", "Unknown"),
+            "role": data.get("role", "sensor"),
+            "functionality_tags": data.get("functionality_tags", []),
+            "telemetry": data.get("telemetry", {}),
+            "commands": data.get("commands", {}),
+            "events": {},
+        }
+
+    return None
+
+
 def on_message(client, userdata, msg):
     try:
         topic = msg.topic
         data = json.loads(msg.payload.decode("utf-8"))
 
         if topic == REGISTRATION_TOPIC:
-            d_id = data.get("device_id")
-            if not d_id:
+            parsed = parse_registration(data)
+            if not parsed:
+                print(f"Ignoring registration with no recognisable id: {data}")
                 return
 
-            doc = {
-                "device_id": d_id,
-                "title": data.get("title", "Unknown"),
-                "role": data.get("role", "sensor"),
-                "status": "online",
-                "functionality_tags": data.get("functionality_tags", []),
-                "telemetry": data.get("telemetry", {}),
-                "commands": data.get("commands", {}),
-                "last_seen": datetime.utcnow(),
-            }
+            d_id = parsed["device_id"]
+            doc = {**parsed, "status": "online", "last_seen": datetime.utcnow()}
             collection.update_one({"device_id": d_id}, {"$set": doc}, upsert=True)
             print(f"Device registered: {d_id}")
             client.publish(f"{d_id}/ack", json.dumps({"status": "ok", "msg": "Registered"}))

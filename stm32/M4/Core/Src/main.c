@@ -34,6 +34,7 @@
 #include "bh1750.h"
 #include "bme280.h"
 #include "pir.h"
+#include "device_td.h"  /* W3C WoT Thing Description; definition in device_td.c */
 #include <stdio.h>
 #include <string.h>
 /* USER CODE END Includes */
@@ -73,34 +74,8 @@ int _write(int file, char *ptr, int len) {
     return len;
 }
 
-// 完整的 Environmental Guardian Node 設備描述檔 (存於 Flash 不佔用 RAM)
-// (Old commented OIC-style device profile removed; see docs/td-acoustic-edge-sentinel.json for the WoT TD.)
-const char *device_profile_json =
-"{"
-  "\"device_id\":\"stm32-01\","
-  "\"title\":\"Environmental Guardian Node\","
-  "\"role\":\"hybrid\","
-  "\"functionality_tags\":[\"environmental\",\"security\",\"edge-logic\"],"
-  "\"telemetry\":{"
-    "\"pms\":{\"topic\":\"/stm32-01/telemetry/pms\",\"unit\":\"ug/m3\",\"description\":\"PM2.5 concentration\"},"
-    "\"temperature\":{\"topic\":\"/stm32-01/telemetry/temperature\",\"unit\":\"C\",\"description\":\"Ambient temperature\"},"
-    "\"humidity\":{\"topic\":\"/stm32-01/telemetry/humidity\",\"unit\":\"%RH\",\"description\":\"Relative humidity\"},"
-    "\"illuminance\":{\"topic\":\"/stm32-01/ptelemetry/illuminance\",\"unit\":\"lux\",\"description\":\"Light intensity\"},"
-    "\"motion\":{\"topic\":\"/stm32-01/telemetry/motion\",\"unit\":\"boolean\",\"description\":\"PIR motion detection\"}"
-  "},"
-  "\"commands\":{"
-    "\"trigger_rule\":{"
-      "\"topic\":\"/stm32-01/commands/trigger\","
-      "\"payload_schema\":{"
-        "\"op\":{\"type\":\"string\",\"enum\":[\"add\",\"delete\",\"update\",\"clear_all\"]},"
-        "\"rule_id\":{\"type\":\"integer\"},"
-        "\"logic\":{\"type\":\"string\",\"enum\":[\"AND\",\"NONE\"]},"
-        "\"conditions\":{\"type\":\"array\",\"items\":{\"source\":{\"type\":\"string\"},\"operator\":{\"type\":\"string\"},\"threshold\":{\"type\":\"number\"}}},"
-        "\"action\":{\"target_topic\":{\"type\":\"string\"},\"payload\":{\"type\":\"object\"}}"
-      "}"
-    "}"
-  "}"
-"}";
+/* Device Thing Description (compact WoT-TD) lives in device_td.c so this
+ * source file stays readable. It is declared `extern` in device_td.h. */
 
 /* USER CODE END 0 */
 

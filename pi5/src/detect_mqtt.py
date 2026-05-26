@@ -164,37 +164,27 @@ def heartbeat_loop(client: mqtt.Client) -> None:
         time.sleep(HEARTBEAT_INTERVAL_SEC)
 
 
+_TD_PATH = os.path.join(
+    os.path.dirname(os.path.dirname(os.path.abspath(__file__))),  # pi5/
+    "..", "docs", "td-edge-ai-microserver.json",
+)
+
+
 def register_device(client: mqtt.Client) -> None:
-    """Self-register against the WoT device registry on startup."""
-    profile = {
-        "device_id": DEVICE_ID,
-        "title": "Hailo AI Bird Detector",
-        "role": "edge_ai",
-        "functionality_tags": ["vision", "security", "ai-inference"],
-        "telemetry": {
-            "vision_result": {
-                "topic": TOPIC_RESULT,
-                "unit": "json",
-                "description": "Object detection counts (unique track-ids per class)",
-            },
-            "cpu_temp": {
-                "topic": f"/{DEVICE_ID}/telemetry/cpu_temp",
-                "unit": "C",
-                "description": "Pi5 SoC temperature",
-            },
-        },
-        "commands": {
-            "start_inference": {
-                "topic": TOPIC_INFERENCE_CMD,
-                "payload_schema": {
-                    "op": {"type": "string", "enum": ["start", "stop"]},
-                    "model": {"type": "string", "default": "bird_detection"},
-                },
-            }
-        },
-    }
-    client.publish("/device/registration", json.dumps(profile), qos=1)
-    logger.info("Self-registration published")
+    """Publish this device's W3C WoT Thing Description to /device/registration.
+
+    The TD lives at docs/td-edge-ai-microserver.json so the same document
+    can be referenced as static documentation and at runtime.
+    """
+    try:
+        with open(_TD_PATH, "r", encoding="utf-8") as f:
+            td = json.load(f)
+    except FileNotFoundError:
+        logger.error(f"Thing Description not found at {_TD_PATH}; registration skipped")
+        return
+
+    client.publish("/device/registration", json.dumps(td), qos=1)
+    logger.info(f"Self-registration published (TD id={td.get('id')})")
 
 
 # --------------------------------------------------------------------- main
