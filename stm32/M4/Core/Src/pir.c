@@ -1,4 +1,4 @@
-﻿/*
+/*
  * pir.c
  *
  *  Created on: Apr 6, 2026
@@ -14,21 +14,21 @@
 
 TaskHandle_t xPIRTaskHandle = NULL;
 
-// ??main.c ??HAL_GPIO_EXTI_Callback 鋆⊿?澆??
+// 在 main.c 的 HAL_GPIO_EXTI_Callback 裡面呼叫這個
 void HAL_GPIO_EXTI_Callback(uint16_t GPIO_Pin)
 {
-    // ?斗?臭??舀?? PIR ??雿?(?身??PA0)
+    // 判斷是不是我們接 PIR 的那個腳位 (假設是 PA0)
     if (GPIO_Pin == GPIO_PIN_0)
     {
         BaseType_t xHigherPriorityTaskWoken = pdFALSE;
         lat_timer.t0_interrupt = xTaskGetTickCountFromISR();
 
-        // ?潮遙??策 PIR ??隞餃?嚗?摰??餃?銝剝?靘?
+        // 發送「任務通知」給 PIR 處理任務，讓它從阻塞中醒來
         if (xPIRTaskHandle != NULL)
         {
             vTaskNotifyGiveFromISR(xPIRTaskHandle, &xHigherPriorityTaskWoken);
 
-            // 憒????遙????湧?嚗??喲脰?銝?????(Context Switch)
+            // 如果喚醒的任務優先級更高，立即進行上下文切換 (Context Switch)
             portYIELD_FROM_ISR(xHigherPriorityTaskWoken);
         }
     }
@@ -44,7 +44,7 @@ void vPIR_Task(void *pvParameters) {
     vTaskDelay(pdMS_TO_TICKS(15000));
 
     for(;;) {
-        // 1. 蝑? PIR 銝剜? (?⊿??憛?銝? CPU)
+        // 1. 等待 PIR 中斷通知 (無限期阻塞，不占 CPU)
         ulTaskNotifyTake(pdTRUE, portMAX_DELAY);
 
 
@@ -55,7 +55,7 @@ void vPIR_Task(void *pvParameters) {
 //        snprintf(payload, sizeof(payload), "{\"motion\":true}");
 //        Safe_MQTT_Publish(MQTT_BROKER_IP, MQTT_BROKER_PORT, "/stm32-01/properties/motion", payload);
 
-        // ?? ?寥脤?嚗神摰???蝡?恍? Rule Task嚗?
+        // 🌟 改進點：寫完狀態，立刻叫醒 Rule Task！
         if (xRuleEvaluationTaskHandle != NULL) {
         	xTaskNotifyGive(xRuleEvaluationTaskHandle);
             }

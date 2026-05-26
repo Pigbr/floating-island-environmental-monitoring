@@ -1,4 +1,4 @@
-﻿/*
+/*
  * pms7003.c
  *
  *  Created on: Mar 30, 2026
@@ -10,26 +10,26 @@
 #include "rule_engine.h"
 #include <stdio.h>
 
-// ?? 霈摰儔 (?撖阡?)
+// 🌟 變數定義 (這是實體)
 extern UART_HandleTypeDef huart3;
 uint8_t pms_raw_byte;
 uint8_t pms_buf[32];
 uint8_t pms_idx = 0;
 PMS7003_Data_t current_pms_data;
 
-// ?? 摰儔??撖阡? (??? NULL)
+// 🌟 定義隊列實體 (初始化為 NULL)
 QueueHandle_t pms_queue = NULL;
 
 void PMS7003_Init(void) {
-    /* ?? ?脫迫??撱箇? Queue */
+    /* 🌟 防止重複建立 Queue */
     if (pms_queue == NULL) {
         pms_queue = xQueueCreate(1, sizeof(PMS7003_Data_t));
     }
-    // ??蝚砌?甈∩葉?瑟??
+    // 啟動第一次中斷接收
     HAL_UART_Receive_IT(&huart3, &pms_raw_byte, 1);
 }
 
-// HAL_UART_RxCpltCallback 靽?銝?嚗???頛舀甇?Ⅱ??
+// HAL_UART_RxCpltCallback 保持不變，你的邏輯是正確的
 void HAL_UART_RxCpltCallback(UART_HandleTypeDef *huart) {
     if (huart->Instance == USART3) {
         if (pms_idx == 0 && pms_raw_byte != 0x42) pms_idx = 0;
@@ -46,7 +46,7 @@ void HAL_UART_RxCpltCallback(UART_HandleTypeDef *huart) {
                 current_pms_data.pm2_5 = (pms_buf[12] << 8) | pms_buf[13];
                 current_pms_data.pm10  = (pms_buf[14] << 8) | pms_buf[15];
 
-                // ?? 敺葉?瑞憓??Queue嚗?摰???FromISR ?
+                // 🌟 從中斷環境發送 Queue，一定要用 FromISR 版本
                 xQueueOverwriteFromISR(pms_queue, &current_pms_data, NULL);
             }
             pms_idx = 0;

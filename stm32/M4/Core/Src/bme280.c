@@ -1,4 +1,4 @@
-﻿/*
+/*
  * bme280.c
  *
  * Created on: Apr 2, 2026
@@ -15,7 +15,7 @@
 
 static BME280_Calib_t calib;
 
-// 頛?賢?嚗??甇????
+// 輔助函式：讀取校正參數
 static void BME280_ReadCalibration(I2C_HandleTypeDef *hi2c) {
     uint8_t buf[26];
     HAL_I2C_Mem_Read(hi2c, BME280_ADDR, 0x88, 1, buf, 26, 100);
@@ -56,7 +56,7 @@ HAL_StatusTypeDef BME280_Init(I2C_HandleTypeDef *hi2c) {
     return HAL_OK;
 }
 
-// 鋆?瞍?瘜?(靘 Bosch 摰??)
+// 補償演算法 (來自 Bosch 官方手冊)
 void BME280_ReadRaw(I2C_HandleTypeDef *hi2c, float *temp, float *hum, float *press) {
     uint8_t buf[8];
     HAL_I2C_Mem_Read(hi2c, BME280_ADDR, BME280_REG_DATA, 1, buf, 8, 100);
@@ -65,7 +65,7 @@ void BME280_ReadRaw(I2C_HandleTypeDef *hi2c, float *temp, float *hum, float *pre
     int32_t adc_T = (buf[3] << 12) | (buf[4] << 4) | (buf[5] >> 4);
     int32_t adc_H = (buf[6] << 8) | buf[7];
 
-    // 皞怠漲鋆?
+    // 溫度補償
     int32_t var1t = ((((adc_T >> 3) - ((int32_t)calib.dig_T1 << 1))) * ((int32_t)calib.dig_T2)) >> 11;
     int32_t var2t = (((((adc_T >> 4) - ((int32_t)calib.dig_T1)) * ((adc_T >> 4) - ((int32_t)calib.dig_T1))) >> 12) * ((int32_t)calib.dig_T3)) >> 14;
     calib.t_fine = var1t + var2t;
@@ -80,7 +80,7 @@ void BME280_ReadRaw(I2C_HandleTypeDef *hi2c, float *temp, float *hum, float *pre
     var1p = (((((int64_t)1) << 47) + var1p)) * ((int64_t)calib.dig_P1) >> 33;
 
     if (var1p == 0) {
-        *press = 0; // ?踹??支誑?嗅???STM32 蝖祇??航炊 (HardFault)
+        *press = 0; // 避免除以零導致 STM32 硬體錯誤 (HardFault)
     } else {
     	p = 1048576 - adc_P;
         p = (((p << 31) - var2p) * 3125) / var1p;
@@ -88,11 +88,11 @@ void BME280_ReadRaw(I2C_HandleTypeDef *hi2c, float *temp, float *hum, float *pre
         var2p = (((int64_t)calib.dig_P8) * p) >> 19;
         p = ((p + var1p + var2p) >> 8) + (((int64_t)calib.dig_P7) << 4);
 
-        // ?蝯撓?粹隞?256.0f (摰?澆?頧?)嚗??支誑 100.0f 撠?Pa 頧撣貉???hPa (?曉?)
+        // 最終輸出除以 256.0f (官方格式轉換)，再除以 100.0f 將 Pa 轉為常見的 hPa (百帕)
         *press = (float)p / 256.0f / 100.0f;
     }
 
-    // 瞈漲鋆?
+    // 濕度補償
     int32_t v_x1_u32r = (calib.t_fine - ((int32_t)76800));
     v_x1_u32r = (((((adc_H << 14) - (((int32_t)calib.dig_H4) << 20) - (((int32_t)calib.dig_H5) * v_x1_u32r)) + ((int32_t)16384)) >> 15) * (((((((v_x1_u32r * ((int32_t)calib.dig_H6)) >> 10) * (((v_x1_u32r * ((int32_t)calib.dig_H3)) >> 11) + ((int32_t)32768))) >> 10) + ((int32_t)2097152)) * ((int32_t)calib.dig_H2) + 8192) >> 14));
     v_x1_u32r = (v_x1_u32r - (((((v_x1_u32r >> 15) * (v_x1_u32r >> 15)) >> 7) * ((int32_t)calib.dig_H1)) >> 4));
@@ -102,7 +102,7 @@ void BME280_ReadRaw(I2C_HandleTypeDef *hi2c, float *temp, float *hum, float *pre
 }
 
 /**
- * @brief BME280 撠惇?葫隞餃? (???
+ * @brief BME280 專屬感測任務 (生產者)
  */
 
 void vBME280_Task(void *pvParameters) {
@@ -117,13 +117,13 @@ void vBME280_Task(void *pvParameters) {
         float t, h, p;
         BME280_ReadRaw(&hi2c1, &t, &h, &p);
 
-        // 1. ?湔憭扯?詨?(靘?Rule Evaluation Task 雿輻)
+        // 1. 更新大腦數值 (供 Rule Evaluation Task 使用)
         RuleEngine_UpdateState(SRC_TEMP, t);
         RuleEngine_UpdateState(SRC_HUM, h);
         RuleEngine_UpdateState(SRC_PRESS, p);
 
-        // 2. ?潮 MQTT 靘雯??Dashboard 憿舐內
-        HAL_GPIO_TogglePin(GPIOD, GPIO_PIN_14); // 璈 LED 隞?”?喲?
+        // 2. 發送到 MQTT 供網頁 Dashboard 顯示
+        HAL_GPIO_TogglePin(GPIOD, GPIO_PIN_14); // 橙色 LED 代表傳送
 
         snprintf(payload, sizeof(payload), "{\"temperature\":%.2f}", t);
         Safe_MQTT_Publish(MQTT_BROKER_IP, MQTT_BROKER_PORT, "/stm32-01/properties/temperature", payload);
@@ -136,7 +136,7 @@ void vBME280_Task(void *pvParameters) {
 
         HAL_GPIO_TogglePin(GPIOD, GPIO_PIN_14);
 
-        // 瘥?3 蝘?唬?甈?
+        // 每 3 秒更新一次
         vTaskDelay(pdMS_TO_TICKS(1000));
     }
 }

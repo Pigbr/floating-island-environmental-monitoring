@@ -1,4 +1,4 @@
-﻿/* USER CODE BEGIN Header */
+/* USER CODE BEGIN Header */
 /**
   ******************************************************************************
   * @file           : main.c
@@ -73,7 +73,7 @@ int _write(int file, char *ptr, int len) {
     return len;
 }
 
-// 摰??Environmental Guardian Node 閮剖??膩瑼?(摮 Flash 銝???RAM)
+// 完整的 Environmental Guardian Node 設備描述檔 (存於 Flash 不佔用 RAM)
 // (Old commented OIC-style device profile removed; see docs/td-acoustic-edge-sentinel.json for the WoT TD.)
 const char *device_profile_json =
 "{"

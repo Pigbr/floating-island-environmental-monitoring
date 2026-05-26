@@ -1,4 +1,4 @@
-﻿/*
+/*
  * wifi.c
  *
  * Created on: Mar 30, 2026
@@ -21,27 +21,27 @@ QueueHandle_t mqtt_rx_queue = NULL;
 uint8_t esp8266_rx_buffer[RX_BUFFER_SIZE];
 
 /**
- * @brief 蝮賣?撠?嚗???DMA ?交
+ * @brief 總機小姐：處理 DMA 接收
  */
 void HAL_UARTEx_RxEventCallback(UART_HandleTypeDef *huart, uint16_t Size)
 {
     if (huart->Instance == USART2) {
         esp8266_rx_buffer[Size] = '\0';
 
-        // 1. ? JSON 銝 (+IPD)
+        // 1. 攔截 JSON 下發 (+IPD)
         char *ipd_ptr = strstr((char*)esp8266_rx_buffer, "+IPD,");
         if (ipd_ptr != NULL) {
 
-            // ??啣???':' ??蝵殷??蝝???韏琿?
+            // 先找到冒號 ':' 的位置，這是純資料的起點
             char *colon_ptr = strchr(ipd_ptr, ':');
 
             if (colon_ptr != NULL) {
-                // ?? ?詨?靽格嚗蝙??memchr嚗?血?敺?撠?Size ?摨佗??∟? 0x00
+                // 🌟 核心修改：使用 memchr，無腦往後搜尋 Size 的長度，無視 0x00
                 void *json_start = memchr(colon_ptr, '{', Size);
 
                 if (json_start != NULL && mqtt_rx_queue != NULL) {
 
-                    // ?賢?渲鈭?
+                    // 聽到鈴聲了！
 //                    printf("\r\n[MQTT MSG] %.50s...\r\n", (char*)json_start);
                     HAL_GPIO_TogglePin(GPIOD, GPIO_PIN_15);
 
@@ -56,7 +56,7 @@ void HAL_UARTEx_RxEventCallback(UART_HandleTypeDef *huart, uint16_t Size)
             }
         }
 
-        // 2. ? AT 蝣箄??誘
+        // 2. 攔截 AT 確認指令
         if (strstr((char*)esp8266_rx_buffer, "OK") != NULL ||
             strstr((char*)esp8266_rx_buffer, ">") != NULL ||
             strstr((char*)esp8266_rx_buffer, "SEND OK") != NULL) {
@@ -66,21 +66,21 @@ void HAL_UARTEx_RxEventCallback(UART_HandleTypeDef *huart, uint16_t Size)
             portYIELD_FROM_ISR(xHigherPriorityTaskWoken);
         }
 
-        // 3. ?? DMA ?交
+        // 3. 重啟 DMA 接收
         HAL_UARTEx_ReceiveToIdle_DMA(&huart2, esp8266_rx_buffer, RX_BUFFER_SIZE);
         __HAL_DMA_DISABLE_IT(huart2.hdmarx, DMA_IT_HT);
     }
 }
 
 /**
- * @brief ?箸??AT ?潮?撣嗆??脣????摰?
+ * @brief 智慧型 AT 發送：帶有防呆與成功判定
  */
 uint8_t Send_AT_Command(char *cmd, uint32_t timeout_ms)
 {
-    // 1. 皜征?縑??
+    // 1. 清空舊信號
     while(xSemaphoreTake(xAT_Ack_Sem, 0) == pdTRUE);
 
-    // 2. ?脫?頠?憒?銝?蝑???busy嚗撥?嗥?銝銝?
+    // 2. 防撞車：如果上一筆還在 busy，強制等一下
     if (strstr((char*)esp8266_rx_buffer, "busy")) {
         vTaskDelay(pdMS_TO_TICKS(500));
     }
@@ -88,18 +88,18 @@ uint8_t Send_AT_Command(char *cmd, uint32_t timeout_ms)
     __HAL_UART_CLEAR_OREFLAG(&huart2);
     HAL_UART_Transmit(&huart2, (uint8_t*)cmd, strlen(cmd), 500);
 
-    // 3. 蝑?蝮賣?撠?暺漁??
+    // 3. 等待總機小姐點亮燈號
     if (xSemaphoreTake(xAT_Ack_Sem, pdMS_TO_TICKS(timeout_ms)) == pdTRUE) {
-        return 1; // ??
+        return 1; // 成功
     }
 
-    // 4. 憭望??文?
+    // 4. 失敗判定
     if (strstr((char*)esp8266_rx_buffer, "+IPD")) {
-        return 1; // 憒??末?嗅?脩垢鞈??? OK嚗?????
+        return 1; // 如果剛好收到雲端資料蓋掉 OK，視同成功
     }
 
     printf("AT Timeout: %s", cmd);
-    return 0; // 憭望?
+    return 0; // 失敗
 }
 
 void WiFi_Init(const char* ssid, const char* password)
@@ -110,7 +110,7 @@ void WiFi_Init(const char* ssid, const char* password)
     HAL_UARTEx_ReceiveToIdle_DMA(&huart2, esp8266_rx_buffer, RX_BUFFER_SIZE);
     __HAL_DMA_DISABLE_IT(huart2.hdmarx, DMA_IT_HT);
 
-    // ?? ???嚗???Buffer 銋暹楊
+    // 🌟 關閉回音，保持 Buffer 乾淨
     Send_AT_Command("ATE0\r\n", 1000);
 
     Send_AT_Command("AT+CWMODE=1\r\n", 2000);
@@ -131,18 +131,18 @@ void MQTT_Send_Connect_Packet(void)
 //        0x10, 0x11, 0x00, 0x04, 'M', 'Q', 'T', 'T', 0x04, 0x02, 0x00, 0x3C,
 //        0x00, 0x05, 'S', 'T', 'M', '3', '2'
 //    };
-//	?舀  heartbeats
+//	支援  heartbeats
 	uint8_t mqtt_connect_packet[] = {
 	        0x10,                       // 1. Packet Type (Connect)
-	        0x5E,                       // 2. Remaining Length (??寞?敺?批捆閮?嚗迨??閮剔? 94 bytes)
+	        0x5E,                       // 2. Remaining Length (需根據後面內容計算，此處假設約 94 bytes)
 	        0x00, 0x04, 'M', 'Q', 'T', 'T', // 3. Protocol Name
 	        0x04,                       // 4. Protocol Level (v3.1.1)
 	        0x26,                       // 5. Connect Flags (Clean Session + Will Flag + Will QoS1 + Will Retain)
 	                                    //    0x26 = 0010 0110 (Will Retain=1, Will QoS=01, Will Flag=1, Clean=1)
 	        0x00, 0x3C,                 // 6. Keep Alive (60s)
-	        0x00, 0x05, 'S', 'T', 'M', '3', '2', // 7. Client ID (Payload ??)
+	        0x00, 0x05, 'S', 'T', 'M', '3', '2', // 7. Client ID (Payload 開始)
 
-	        // --- 隞乩???LWT ?批捆 (??Will Flag ??1 ????銝? ---
+	        // --- 以下為 LWT 內容 (當 Will Flag 為 1 時必須加上) ---
 	        0x00, 0x1C,                 // 8. Will Topic Length (28 bytes)
 	        '/', 'd', 'e', 'v', 'i', 'c', 'e', '/', 's', 't', 'm', '3', '2', '-', 'e', 'n', 'v', '-', '0', '0', '1', '/', 's', 't', 'a', 't', 'u', 's',
 	        0x00, 0x2E,                 // 9. Will Msg Length (46 bytes)
@@ -153,12 +153,12 @@ void MQTT_Send_Connect_Packet(void)
     char cmd[32];
     snprintf(cmd, sizeof(cmd), "AT+CIPSEND=%d\r\n", (int)sizeof(mqtt_connect_packet));
 
-    // ?? ?芣????踹 > ????
+    // 🌟 只有成功拿到 > 才送資料
     if (Send_AT_Command(cmd, 3000)) {
         xSemaphoreTake(xAT_Ack_Sem, 0);
         HAL_UART_Transmit(&huart2, mqtt_connect_packet, sizeof(mqtt_connect_packet), 500);
 
-        // 蝯?MQTT Broker 憭?暺???閬?CONNACK
+        // 給 MQTT Broker 多一點時間回覆 CONNACK
         if (xSemaphoreTake(xAT_Ack_Sem, pdMS_TO_TICKS(5000)) != pdTRUE) {
             printf("MQTT Connect Wait Timeout!\r\n");
         }
@@ -188,7 +188,7 @@ void Safe_MQTT_Publish(const char* ip, int port, const char* topic, const char* 
 
         snprintf(cmd, sizeof(cmd), "AT+CIPSEND=%lu\r\n", pos + rem_len);
 
-        // ?? ?湔?脣?嚗Ⅱ摰??> 銝?隞斗??????Payload
+        // 🌟 嚴格防呆：確定拿到 > 且指令成功，才發送 Payload
         if (Send_AT_Command(cmd, 3000)) {
             if (strchr((char*)esp8266_rx_buffer, '>') != NULL) {
                 xSemaphoreTake(xAT_Ack_Sem, 0);
@@ -213,29 +213,29 @@ void Safe_MQTT_Publish(const char* ip, int port, const char* topic, const char* 
 
 void MQTT_Subscribe(void)
 {
-    // ?? ???颱???MQTT Subscribe 撠?
-    // Topic: "/stm32-01/actions/trigger" (?瑕漲 25 Bytes)
+    // 🌟 手動刻一個 MQTT Subscribe 封包
+    // Topic: "/stm32-01/actions/trigger" (長度 25 Bytes)
     uint8_t sub_packet[] = {
-        0x82, 0x1E,             // 0x82: Subscribe ?誘, 0x1E: ?拚??瑕漲 30 Bytes
-        0x00, 0x01,             // 撠? ID (?其噶蝯血?1)
-        0x00, 0x19,             // 銝駁??瑕漲 (25 Bytes)
+        0x82, 0x1E,             // 0x82: Subscribe 指令, 0x1E: 剩餘長度 30 Bytes
+        0x00, 0x01,             // 封包 ID (隨便給個 1)
+        0x00, 0x19,             // 主題長度 (25 Bytes)
         '/', 's', 't', 'm', '3', '2', '-', '0', '1',
         '/', 'a', 'c', 't', 'i', 'o', 'n', 's',
         '/', 't', 'r', 'i', 'g', 'g', 'e', 'r',
-        0x00                    // 閬? QoS 0
+        0x00                    // 要求 QoS 0
     };
 
     char cmd[32];
     snprintf(cmd, sizeof(cmd), "AT+CIPSEND=%d\r\n", (int)sizeof(sub_packet));
 
-    // ?潮摨血恐??蝑? >
+    // 發送長度宣告，等待 >
     if (Send_AT_Command(cmd, 3000)) {
-        xSemaphoreTake(xAT_Ack_Sem, 0); // 皜征??
+        xSemaphoreTake(xAT_Ack_Sem, 0); // 清空燈號
 
-        // 撠?甇?? Subscribe 撠????
+        // 將真正的 Subscribe 封包送出去
         HAL_UART_Transmit(&huart2, sub_packet, sizeof(sub_packet), 500);
 
-        // 蝑? ESP8266 ? SEND OK ? Broker ???SUBACK
+        // 等待 ESP8266 回傳 SEND OK 或是 Broker 回傳的 SUBACK
         if (xSemaphoreTake(xAT_Ack_Sem, pdMS_TO_TICKS(3000)) != pdTRUE) {
             printf(" Subscribe Packet SEND OK Timeout!\r\n");
         } else {
@@ -248,41 +248,41 @@ void MQTT_Reconnect(void)
 {
     printf("\r\n[!] Connection Lost! Starting Reconnect Sequence...\r\n");
 
-    // 1. 撘瑕???航撌脩?甇餅???TCP ??? (撠梁?? ERROR 銋???)
+    // 1. 強制關閉可能已經死掉的 TCP 連線 (就算回傳 ERROR 也沒關係)
     Send_AT_Command("AT+CIPCLOSE\r\n", 2000);
     vTaskDelay(pdMS_TO_TICKS(1000));
 
-    // 2. ??? TCP ???
+    // 2. 重新啟動 TCP 連線
     MQTT_Connect_TCP(MQTT_BROKER_IP, MQTT_BROKER_PORT);
     vTaskDelay(pdMS_TO_TICKS(1000));
 
-    // 3. ??潮?MQTT Connect 撠?
+    // 3. 重新發送 MQTT Connect 封包
     MQTT_Send_Connect_Packet();
     vTaskDelay(pdMS_TO_TICKS(1000));
 
-    // 4. ???嚗?敹??啗??晞?雿?隞歹??血??嗡???Pi5 ?撩?????
+    // 4. 重連後，務必「重新訂閱」動作指令，否則收不到 Pi5 或伺服器的訊息
     MQTT_Subscribe();
     printf("[!] Reconnect Sequence Completed.\r\n");
 }
 
 uint8_t MQTT_Ping(void)
 {
-    uint8_t ping_packet[] = {0xC0, 0x00}; // PINGREQ 撠?
+    uint8_t ping_packet[] = {0xC0, 0x00}; // PINGREQ 封包
     char cmd[32];
     uint8_t success = 0;
 
     snprintf(cmd, sizeof(cmd), "AT+CIPSEND=2\r\n");
 
-    // 蝣箔????> ?內蝚西?
+    // 確保有拿到 > 提示符號
     if (Send_AT_Command(cmd, 3000)) {
         if (strchr((char*)esp8266_rx_buffer, '>') != NULL) {
             xSemaphoreTake(xAT_Ack_Sem, 0);
             HAL_UART_Transmit(&huart2, ping_packet, 2, 500);
 
-            // 蝑? ESP8266 隤?SEND OK
+            // 等待 ESP8266 說 SEND OK
             if (xSemaphoreTake(xAT_Ack_Sem, pdMS_TO_TICKS(3000)) == pdTRUE) {
                 success = 1;
-                // printf("[MQTT] PINGREQ Sent.\r\n"); // 皜祈岫?隞交??????歲
+                // printf("[MQTT] PINGREQ Sent.\r\n"); // 測試時可以打開看有沒有跳
             }
         }
     }
@@ -292,13 +292,13 @@ uint8_t MQTT_Ping(void)
 void vWiFi_Setup_Task(void *pvParameters)
 {
     WiFi_Init(WIFI_SSID, WIFI_PASSWORD);
-    vTaskDelay(pdMS_TO_TICKS(2000)); // ?? 蝑? IP 蝛拙?
+    vTaskDelay(pdMS_TO_TICKS(2000)); // 🌟 等待 IP 穩定
 
     MQTT_Connect_TCP(MQTT_BROKER_IP, MQTT_BROKER_PORT);
-    vTaskDelay(pdMS_TO_TICKS(1000)); // ?? 蝑? TCP 蝛拙?
+    vTaskDelay(pdMS_TO_TICKS(1000)); // 🌟 等待 TCP 穩定
 
     MQTT_Send_Connect_Packet();
-    vTaskDelay(pdMS_TO_TICKS(1000)); // ?? 蝑? Broker 蝣箄?
+    vTaskDelay(pdMS_TO_TICKS(1000)); // 🌟 等待 Broker 確認
 
     printf("=== Initializing Device... ===\r\n");
     Safe_MQTT_Publish(MQTT_BROKER_IP, MQTT_BROKER_PORT, "/device/registration", device_profile_json);
@@ -308,7 +308,7 @@ void vWiFi_Setup_Task(void *pvParameters)
 
 //    printf("=== Setup Complete! Launching Keep-Alive Task. ===\r\n");
 //
-//        // ?? ??Setup 隞餃?蝯?????敹歲隞餃? (?芸?蝝隞亥身??Normal)
+//        // 🌟 在 Setup 任務結束前，啟動心跳任務 (優先級可以設為 Normal)
 //    xTaskCreate(vMQTT_KeepAlive_Task, "KeepAlive", 256, NULL, 4, NULL);
 
     vTaskDelete(NULL);
@@ -317,7 +317,7 @@ void vWiFi_Setup_Task(void *pvParameters)
 
 void vHeartbeat_Task(void *pvParameters)
 {
-    // 蝯?WiFi ???銝暺?????
+    // 給 WiFi 連線一點啟動時間
     vTaskDelay(pdMS_TO_TICKS(15000));
 
     const char* status_topic = "/device/stm32-env-001/status";
@@ -325,31 +325,31 @@ void vHeartbeat_Task(void *pvParameters)
 
     for(;;)
     {
-        // 雿輻雿??砍神憟賜? Safe_MQTT_Publish
-        // ?ㄐ??IP ??Port ?臭誑?喳?典?霈??摰儔
+        // 使用你原本寫好的 Safe_MQTT_Publish
+        // 這裡的 IP 和 Port 可以傳入全域變數或宏定義
         Safe_MQTT_Publish(MQTT_BROKER_IP, MQTT_BROKER_PORT, status_topic, online_payload);
 
-        // 撱園 30 蝘?(30000ms)
+        // 延遲 30 秒 (30000ms)
         vTaskDelay(pdMS_TO_TICKS(30000));
     }
 }
 
 /**
- * @brief MQTT 摰??∩遙??蝬剜?敹歲???蝺???
+ * @brief MQTT 守門員任務：維持心跳與處理斷線重連
  */
 void vMQTT_KeepAlive_Task(void *pvParameters)
 {
     for(;;) {
-        // ?望雿? Keep-Alive 閮剔 60 蝘?(0x3C)嚗??? 40 蝘銝甈∪?頝喳??
+        // 由於你的 Keep-Alive 設為 60 秒 (0x3C)，我們每 40 秒發一次心跳即可
         vTaskDelay(pdMS_TO_TICKS(40000));
 
         if (xESP8266_Mutex != NULL) {
-            // ??鈭???踹?頝??Sensor ?豢??遙??頠?
+            // 取得互斥鎖，避免跟發送 Sensor 數據的任務撞車
             if (xSemaphoreTake(xESP8266_Mutex, pdMS_TO_TICKS(5000)) == pdTRUE) {
 
-                // ?岫?潮?頝喳?
+                // 嘗試發送心跳包
                 if (MQTT_Ping() == 0) {
-                    // 憒??潮仃??(?航 Wi-Fi ?瑚?嚗? TCP 鋡思撩?頦Ｖ?)
+                    // 如果發送失敗 (可能 Wi-Fi 斷了，或 TCP 被伺服器踢了)
                     printf("\r\n[ERROR] Ping Failed! Triggering Reconnect...\r\n");
                     MQTT_Reconnect();
                 }

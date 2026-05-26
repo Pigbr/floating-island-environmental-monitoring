@@ -1,4 +1,4 @@
-﻿/*
+/*
  * rule_engine.c
  *
  *  Created on: Apr 1, 2026
@@ -16,7 +16,7 @@
 
 volatile Latency_Timer_t lat_timer = {0};
 
-// 摰??銝???閬????
+// 宣告一個全域的規則陣列
 Rule_t rule_list[MAX_RULES];
 
 typedef struct {
@@ -46,7 +46,7 @@ void Print_Latency_Report(void) {
 }
 
 void RuleEngine_Init(void) {
-    // ?????????蝛?(rule_id 閮剔 -1 隞?”?芯蝙??
+    // 開機時把所有規則清空 (rule_id 設為 -1 代表未使用)
     for (int i = 0; i < MAX_RULES; i++) {
     	memset(&rule_list[i], 0, sizeof(Rule_t));
         rule_list[i].rule_id = -1;
@@ -68,7 +68,7 @@ float GetStateValue(RuleSource_t src) {
 }
 
 /**
- * @brief 鞎痊?? mqtt_rx_queue ?喃???JSON 銝行?啗身摰?
+ * @brief 負責吃下 mqtt_rx_queue 傳來的 JSON 並更新設定
  */
 void RuleEngine_Process_JSON(const char *json_string) {
     cJSON *root = cJSON_Parse(json_string);
@@ -85,7 +85,7 @@ void RuleEngine_Process_JSON(const char *json_string) {
     }
 
     // ---------------------------------------------------------
-    // ?? ?摩 1嚗?蝛箸?????(clear_all) - ???閬?rule_id
+    // 🧠 邏輯 1：清空所有規則 (clear_all) - 這個不需要 rule_id
     // ---------------------------------------------------------
     if (strcmp(op->valuestring, "clear_all") == 0) {
         RuleEngine_Init();
@@ -94,7 +94,7 @@ void RuleEngine_Process_JSON(const char *json_string) {
         return;
     }
 
-    // ?乩?靘????賡?閬?rule_id
+    // 接下來的操作都需要 rule_id
     cJSON *rule_id_obj = cJSON_GetObjectItem(root, "rule_id");
     if (!cJSON_IsNumber(rule_id_obj)) {
         printf("lost 'rule_id'\r\n");
@@ -104,11 +104,11 @@ void RuleEngine_Process_JSON(const char *json_string) {
     int rule_id = rule_id_obj->valueint;
 
     // ---------------------------------------------------------
-    // ?? ?摩 2嚗憓???(add)
+    // 🧠 邏輯 2：新增規則 (add)
     // ---------------------------------------------------------
     if (strcmp(op->valuestring, "add") == 0) {
         int slot = -1;
-        // ?曄征雿???啁?? rule_id ?湔閬?
+        // 找空位，或找到相同的 rule_id 直接覆蓋
         for (int i = 0; i < MAX_RULES; i++) {
             if (rule_list[i].rule_id == rule_id || rule_list[i].rule_id == -1) {
                 slot = i;
@@ -117,14 +117,14 @@ void RuleEngine_Process_JSON(const char *json_string) {
         }
 
         if (slot != -1) {
-            // 閫?? id
+            // 解析 id
             rule_list[slot].rule_id = rule_id;
 
-            // 閫?? enabled
+            // 解析 enabled
             cJSON *enabled = cJSON_GetObjectItem(root, "enabled");
             rule_list[slot].enabled = cJSON_IsTrue(enabled) ? true : false;
 
-            // 閫?? logic
+            // 解析 logic
             cJSON *logic_obj = cJSON_GetObjectItem(root, "logic");
                         rule_list[slot].logic = LOGIC_NONE;
                         if (logic_obj) {
@@ -133,7 +133,7 @@ void RuleEngine_Process_JSON(const char *json_string) {
 
 
 
-            // 閫?? Conditions ???
+            // 解析 Conditions 陣列
             cJSON *conditions_array = cJSON_GetObjectItem(root, "conditions");
             	if (cJSON_IsArray(conditions_array)) {
             		int count = cJSON_GetArraySize(conditions_array);
@@ -160,7 +160,7 @@ void RuleEngine_Process_JSON(const char *json_string) {
                     }
             	}
 
-            // 閫?? Action
+            // 解析 Action
             cJSON *action = cJSON_GetObjectItem(root, "action");
             if (action) {
                 cJSON *topic = cJSON_GetObjectItem(action, "target_topic");
@@ -182,24 +182,24 @@ void RuleEngine_Process_JSON(const char *json_string) {
     }
 
     // ---------------------------------------------------------
-    // ?? ?摩 3嚗?方???(delete)
+    // 🧠 邏輯 3：刪除規則 (delete)
     // ---------------------------------------------------------
     else if (strcmp(op->valuestring, "delete") == 0) {
         bool found = false;
         for (int i = 0; i < MAX_RULES; i++) {
             if (rule_list[i].rule_id == rule_id) {
-                rule_list[i].rule_id = -1;      // 閮剖? -1 隞?”?蝛粹?
+                rule_list[i].rule_id = -1;      // 設回 -1 代表釋放空間
                 rule_list[i].enabled = false;
                 found = true;
-                printf("delete  id[%d]?r\n", rule_id);
+                printf("delete  id[%d]。\r\n", rule_id);
                 break;
             }
         }
-        if (!found) printf("not found [%d]?r\n", rule_id);
+        if (!found) printf("not found [%d]。\r\n", rule_id);
     }
 
     // ---------------------------------------------------------
-    // ?? ?摩 4嚗?啗???(update)
+    // 🧠 邏輯 4：更新規則 (update)
     // ---------------------------------------------------------
     else if (strcmp(op->valuestring, "update") == 0) {
         int slot = -1;
@@ -211,7 +211,7 @@ void RuleEngine_Process_JSON(const char *json_string) {
         }
 
         if (slot != -1) {
-            // ?豢??扳?堆??芣? JSON 鋆⊿???雿????颱耨?孵?
+            // 選擇性更新：只有 JSON 裡面有傳的欄位，我們才去修改它
             cJSON *enabled = cJSON_GetObjectItem(root, "enabled");
             if (cJSON_IsBool(enabled)) rule_list[slot].enabled = cJSON_IsTrue(enabled);
 
@@ -273,10 +273,10 @@ void RuleEngine_Process_JSON(const char *json_string) {
         printf("unknow op %s\r\n", op->valuestring);
     }
 
-    cJSON_Delete(root); // ?閮擃?
+    cJSON_Delete(root); // 釋放記憶體
 }
 void RuleEngine_UpdateState(RuleSource_t current_source, float current_value){
-	//蝝???
+	//紀錄數值
 	switch(current_source) {
 	        case SRC_PMS: current_state.pms = current_value; break;
 	        case SRC_TEMP: current_state.temp = current_value; break;
@@ -288,28 +288,28 @@ void RuleEngine_UpdateState(RuleSource_t current_source, float current_value){
 	}
 }
 /**
- * @brief ?葫?冽?潭?唳??澆甇文撘?瘥??????
+ * @brief 感測器數值更新時呼叫此函式，比對所有規則
  */
 /* rule_engine.c */
-// ... (???include ???詨恐???? ...
+// ... (前面的 include 和變數宣告保留) ...
 
 /**
- * @brief ?葫?冽?潭?唳??澆甇文撘?瘥??????
+ * @brief 感測器數值更新時呼叫此函式，比對所有規則
  */
 void RuleEngine_Evaluate(void) {
 
     for (int i = 0; i < MAX_RULES; i++) {
-        // 憒?閬?摮???嚗?靘??貊泵
+        // 如果規則存在、有啟用，且來源相符
     	if (rule_list[i].rule_id != -1 && rule_list[i].enabled && rule_list[i].condition_count > 0) {
 
     		bool is_triggered = true;
-            bool has_pir_condition = false; // ?? ?啣?嚗靘?閮?閬??????PIR
+            bool has_pir_condition = false; // 🌟 新增：用來標記這條規則有沒有用到 PIR
 
     		for (int j = 0; j < rule_list[i].condition_count; j++) {
     			Condition_t *cond = &rule_list[i].conditions[j];
-    			float val = GetStateValue(cond->source); // 敺??嗅????
+    			float val = GetStateValue(cond->source); // 從記憶區抓數值
 
-                // ?? ?啣?嚗炎?仿?閬??臬? PIR 璇辣
+                // 🌟 新增：檢查這條規則是否包含 PIR 條件
                 if (cond->source == SRC_PIR) {
                     has_pir_condition = true;
                 }
@@ -320,19 +320,19 @@ void RuleEngine_Evaluate(void) {
     			if (cond->operator == OP_EQUAL && val == cond->threshold) pass = true;
 
     			if (!pass) {
-    				is_triggered = false; // ?芾?????蝚血?嚗ND 撠勗仃??
+    				is_triggered = false; // 只要有一個不符合，AND 就失敗
     			    break;
     			}
     		}
 
             if (is_triggered && (strlen(rule_list[i].target_topic) > 0 && strlen(rule_list[i].action_payload) > 0)) {
 
-                // ?? ?啣?嚗??孛?潛?閬?? PIR嚗????唾?憭扳 0嚗停閮?撱園
+                // 🌟 新增：如果觸發的規則包含 PIR，且時間戳記大於 0，就計算延遲
                 if (has_pir_condition) {
                 	lat_timer.t2_rule_start = xTaskGetTickCount();
 
 
-                    // 皜嚗? PIR 蝬剜? 1 ??1000ms ?改???甈∟孛?潸◤??閮?
+                    // 清零：避免在 PIR 維持 1 的這 1000ms 內，同一次觸發被重複計算
                 }
 
                 Safe_MQTT_Publish(MQTT_BROKER_IP, MQTT_BROKER_PORT,
@@ -349,14 +349,14 @@ void RuleEngine_Evaluate(void) {
 
 
 /**
- * @brief RTOS 撠惇隞餃?嚗?銝蝑? JSON 憌脖?
+ * @brief RTOS 專屬任務：在背景不斷等待 JSON 飛進來
  */
 void vRuleEngine_Task(void *pvParameters) {
     RuleEngine_Init();
     char rx_json[512];
 
     for(;;) {
-        // 敺?? wifi.c 撖怠末??mqtt_rx_queue ??JSON
+        // 從我們在 wifi.c 寫好的 mqtt_rx_queue 拿 JSON
         if (xQueueReceive(mqtt_rx_queue, rx_json, portMAX_DELAY) == pdTRUE) {
             RuleEngine_Process_JSON(rx_json);
             HAL_GPIO_TogglePin(GPIOD, GPIO_PIN_15);
