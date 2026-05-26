@@ -26,7 +26,6 @@ typedef struct {
     float lux;
     float press;
     float pir;
-    float audio;   /* 0.0~1.0 from the bird-call CNN */
 } SystemState_t;
 
 SystemState_t current_state = {0};
@@ -64,7 +63,6 @@ float GetStateValue(RuleSource_t src) {
         case SRC_LIGHT: return current_state.lux;
         case SRC_PRESS: return current_state.press;
         case SRC_PIR: return current_state.pir;
-        case SRC_AUDIO: return current_state.audio;
         default: return 0;
     }
 }
@@ -153,7 +151,6 @@ void RuleEngine_Process_JSON(const char *json_string) {
                         else if (src && strcmp(src->valuestring, "humidity") == 0) rule_list[slot].conditions[i].source = SRC_HUM;
                         else if (src && strcmp(src->valuestring, "pressure") == 0) rule_list[slot].conditions[i].source = SRC_PRESS;
                         else if (src && strcmp(src->valuestring, "motion") == 0) rule_list[slot].conditions[i].source = SRC_PIR;
-                        else if (src && strcmp(src->valuestring, "audio_confidence") == 0) rule_list[slot].conditions[i].source = SRC_AUDIO;
 
                         if (oper && strcmp(oper->valuestring, ">") == 0) rule_list[slot].conditions[i].operator = OP_GREATER;
                         else if (oper && strcmp(oper->valuestring, "<") == 0) rule_list[slot].conditions[i].operator = OP_LESS;
@@ -287,7 +284,6 @@ void RuleEngine_UpdateState(RuleSource_t current_source, float current_value){
 	        case SRC_LIGHT: current_state.lux = current_value; break;
 	        case SRC_PRESS: current_state.press = current_value; break;
 	        case SRC_PIR: current_state.pir = current_value; break;
-	        case SRC_AUDIO: current_state.audio = current_value; break;
 	        default: break;
 	}
 }

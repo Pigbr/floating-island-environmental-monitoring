@@ -105,11 +105,11 @@ Nothing in source code is hard-coded with real credentials. `secrets.h` and `.en
 ## Status
 
 - [x] Layer 1: STM32 M4 environment node + rule engine — working
-- [x] Layer 1: STM32 audio_RTOS — source-merged into M4 (CubeMX config + hardware bring-up pending; see [`stm32/M4/INTEGRATION_NOTES.md`](./stm32/M4/INTEGRATION_NOTES.md))
+- [x] Layer 1: STM32 audio_RTOS standalone — working (in its own STM32CubeIDE project)
 - [x] Layer 2: Pi5 + Hailo bird detection — working
 - [x] Layer 3-4: Broker, registry, MongoDB ingest — working
 - [x] Layer 5: LangGraph agent + 5 tools — working
-- [x] W3C WoT Thing Descriptions embedded in firmware and Pi5 script; registry parses WoT shape
+- [ ] Merge `audio_RTOS` into the same firmware as `M4` so a single STM32 board runs both the sensors + WiFi + rule engine and the audio CNN concurrently — see `stm32/README.md` for the planned design.
 
 ## Repo layout
 

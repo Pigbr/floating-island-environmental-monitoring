@@ -14,15 +14,7 @@
 #define MAX_RULES 5  // STM32 記憶體有限，我們先允許同時存在 5 條規則
 #define MAX_CONDITIONS_PER_RULE 3
 // 定義判斷來源與運算符
-typedef enum {
-    SRC_PMS,
-    SRC_TEMP,
-    SRC_HUM,
-    SRC_LIGHT,
-    SRC_PRESS,
-    SRC_PIR,
-    SRC_AUDIO   /* 0.0~1.0 confidence from the on-device bird-call CNN */
-} RuleSource_t;
+typedef enum { SRC_PMS, SRC_TEMP, SRC_HUM, SRC_LIGHT, SRC_PRESS, SRC_PIR } RuleSource_t;
 typedef enum { OP_GREATER, OP_LESS, OP_EQUAL, OP_UNKNOWN } RuleOperator_t;
 typedef enum { LOGIC_AND, LOGIC_NONE } RuleLogic_t;
 
