@@ -1,0 +1,1552 @@
+﻿<!-- <!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <title>AIoT 閮剖?蝞∠?撟喳</title>
+    <script src="https://unpkg.com/mqtt/dist/mqtt.min.js"></script>
+    <style>
+        body { font-family: 'Segoe UI', sans-serif; margin: 0; background-color: #f0f2f5; color: #333; }
+        .header { background-color: #002b5e; color: white; padding: 15px 30px; box-shadow: 0 2px 4px rgba(0,0,0,0.1); display: flex; justify-content: space-between; align-items: center;}
+        .container { padding: 30px; max-width: 1200px; margin: auto; }
+        
+        .card { background: white; padding: 25px; border-radius: 10px; box-shadow: 0 4px 6px rgba(0,0,0,0.05); margin-bottom: 20px; }
+        
+        /* 閮剖??”撠璅?? */
+        .device-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 20px; margin-top: 20px;}
+        .device-card { background: white; border: 1px solid #e1e4e8; border-radius: 8px; padding: 20px; cursor: pointer; transition: transform 0.2s, box-shadow 0.2s; border-left: 5px solid #0052cc;}
+        .device-card:hover { transform: translateY(-5px); box-shadow: 0 6px 12px rgba(0,0,0,0.1); }
+        .device-card h3 { margin: 0 0 10px 0; color: #0052cc; }
+        .device-card p { margin: 5px 0; font-size: 14px; color: #666; }
+        .badge { display: inline-block; padding: 3px 8px; border-radius: 12px; font-size: 12px; font-weight: bold; background: #e9ecef; color: #495057; }
+
+        /* 閰喟敦閬?撠璅?? */
+        .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+        input, select { padding: 8px; border: 1px solid #ccc; border-radius: 5px; font-size: 14px; margin-right: 5px; }
+        button { padding: 10px 15px; background-color: #0052cc; color: white; border: none; border-radius: 5px; font-size: 14px; cursor: pointer; transition: 0.3s;}
+        button:hover { background-color: #003d99; }
+        button.success { background-color: #00875a; font-size: 16px; font-weight: bold; width: 100%; margin-top: 15px;}
+        button.success:hover { background-color: #006644; }
+        button.secondary { background-color: #6c757d; }
+        .data-box { background: #2b2b2b; color: #00ff00; padding: 15px; border-radius: 5px; font-family: monospace; font-size: 18px;}
+        .condition-row { background: #f8f9fa; padding: 10px; margin-bottom: 10px; border-radius: 5px; border-left: 4px solid #0052cc; display: flex; align-items: center;}
+        .status { font-weight: bold; margin-left: 10px; }
+        .topic-label { font-size: 12px; color: #666; margin-bottom: 5px; display: block; }
+        
+        /* 蝯垢璈遝?遘璅?? */
+        ::-webkit-scrollbar { width: 8px; }
+        ::-webkit-scrollbar-track { background: #1e1e1e; }
+        ::-webkit-scrollbar-thumb { background: #555; border-radius: 4px; }
+        ::-webkit-scrollbar-thumb:hover { background: #888; }
+    </style>
+</head>
+<body>
+
+    <div class="header">
+        <h2 style="margin: 0;">?? AIoT ?楠閮剖?蝞∠?撟喳</h2>
+        <span id="global_mqtt_status" style="font-size: 14px; color: #ccc;">MQTT: 撠???</span>
+    </div>
+
+    <div class="container">
+        
+        <div id="view_list">
+            <div style="display: flex; justify-content: space-between; align-items: center;">
+                <h2>??閮剖??”</h2>
+                <div>
+                    <input type="text" id="uuid_input" placeholder="頛詨 UUID ???..." style="width: 200px;">
+                    <button onclick="fetchSingleDevice()">?閮剖?</button>
+                    <button class="secondary" onclick="fetchAllDevices()">?? ??渡?皜</button>
+                </div>
+            </div>
+            
+            <span id="api_status" class="status"></span>
+            
+            <div id="device_grid" class="device-grid">
+                <p>頛銝哨?隢???..</p>
+            </div>
+        </div>
+
+
+        <div id="view_detail" style="display: none;">
+            
+            <button class="secondary" onclick="goBackToList()" style="margin-bottom: 20px;">漎?餈?閮剖??”</button>
+            
+            <div class="grid">
+                <div>
+                    <div class="card" style="border-left: 5px solid #00875a;">
+                        <h2 style="margin-top:0;">閮剖?閰喟敦鞈?</h2>
+                        <p><strong>閮剖??迂嚗?/strong> <span id="dev_name" style="font-size: 18px; color:#0052cc;"></span></p>
+                        <p><strong>UUID嚗?/strong> <span id="dev_uuid"></span></p>
+                        <p><strong>閮餃???嚗?/strong> <span id="dev_time"></span></p>
+                    </div>
+                    
+                    <div class="card">
+                        <h2>?單??葫?冽??/h2>
+                        <div id="sensor_displays">
+                            </div>
+                    </div>
+                </div>
+
+                <div>
+                    <div class="card" style="border-left: 5px solid #ff9900; height: 90%;">
+                        <h2 style="margin-top:0;">?芾? Topic ????/h2>
+                        <p style="font-size: 12px; color: #666;">?舀?祉摮?嚗?憒??Pi5 ?航撓??<code>/pi5-01/#</code></p>
+                        
+                        <div style="display: flex; margin-bottom: 10px;">
+                            <input type="text" id="custom_listen_topic" placeholder="頛詨閬?賜? Topic..." style="flex: 1;">
+                            <button onclick="subscribeCustomTopic()">??</button>
+                            <button class="secondary" onclick="clearCustomLog()" style="margin-left: 5px;">皜征</button>
+                        </div>
+                        
+                        <div id="custom_listen_log" style="background: #1e1e1e; color: #fff; padding: 15px; border-radius: 5px; font-family: monospace; font-size: 14px; height: 350px; overflow-y: auto; word-break: break-all;">
+                            蝑????...
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="card">
+                <h2>??閬??Ｙ???(Rule Engine)</h2>
+                <div style="margin-bottom: 15px;">
+                    <label>?? (OP): </label><select id="rule_op"></select>
+                    <label>閬? ID: </label><input type="number" id="rule_id" value="1" style="width: 60px;">
+                    <label>?摩: </label><select id="rule_logic"></select>
+                </div>
+
+                <h4>閫貊璇辣 (Conditions)</h4>
+                <div id="conditions_container"></div>
+                <button class="secondary" onclick="addConditionRow()" style="margin-bottom: 15px;">+ ?啣?璇辣</button>
+
+                <h4>?瑁??? (Action)</h4>
+                <div style="background: #e9ecef; padding: 15px; border-radius: 5px;">
+                    <label>?格? Topic: </label><input type="text" id="action_topic" style="width: 300px;" value="/pi5-01/commands/inference"><br><br>
+                    <label>Payload (JSON): </label><br>
+                    <textarea id="action_payload" style="width: 100%; height: 60px; font-family: monospace;">{"cmd": "start", "model": "bird_detection"}</textarea>
+                </div>
+
+                <button class="success" onclick="buildAndSendRule()">?Ｙ? JSON 銝衣?閮剖?</button>
+                <p id="publish_status" class="status" style="text-align: center; margin-top: 10px;"></p>
+
+                <h4 style="margin-top: 20px;">? 蝬脤??潮???(Console Log)</h4>
+                <div id="publish_log" style="background: #1e1e1e; color: #00ff00; padding: 15px; border-radius: 5px; font-family: monospace; font-size: 14px; height: 150px; overflow-y: auto; word-break: break-all;">
+                    蝑??潮?..
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+    <script>
+        const SERVER_IP = "REPLACE_WITH_YOUR_SERVER_IP"  /* 請換成你自己的 server IP */;
+        
+        let deviceDb = {}; 
+        let currentActiveDevice = null; 
+        let mqttClient = null;
+        let actionTargetTopic = "";
+        let schemaSourceEnum = [];
+        let schemaOperatorEnum = [];
+        
+        let activeSubscriptions = []; // ?葫?刻???        let customSubscriptions = []; // ?? ?啣?嚗閮?賢???勗???
+        // ==========================================
+        // ???? MQTT ??
+        // ==========================================
+        window.onload = function() {
+            initMQTT(); 
+            fetchAllDevices(); 
+        };
+
+        function initMQTT() {
+            const brokerUrl = `ws://${SERVER_IP}:8083/mqtt`; 
+            mqttClient = mqtt.connect(brokerUrl);
+
+            mqttClient.on('connect', function () {
+                document.getElementById('global_mqtt_status').innerText = "? MQTT WebSocket 撌脤??";
+                document.getElementById('global_mqtt_status').style.color = "#00ff00";
+            });
+
+            // ?? MQTT 閮?交?詨??摩
+            mqttClient.on('message', function (topic, message) {
+                const msgStr = message.toString();
+
+                // 1. ???葫?冽???                if (currentActiveDevice) {
+                    const profile = deviceDb[currentActiveDevice];
+                    for (const [key, prop] of Object.entries(profile.properties)) {
+                        if (prop.eps && prop.eps.length > 0 && prop.eps[0].topic === topic) {
+                            const dataElement = document.getElementById(`data_${key}`);
+                            if (dataElement) {
+                                dataElement.innerText = msgStr;
+                            }
+                        }
+                    }
+                }
+
+                // 2. ?? ???芾????函?頛詨
+                if (customSubscriptions.length > 0) {
+                    // ?祉摮?瘥??摩 (?舀 + ??#)
+                    const isMatch = customSubscriptions.some(sub => {
+                        const regexStr = "^" + sub.replace(/\+/g, "[^/]+").replace(/#/g, ".*") + "$";
+                        return new RegExp(regexStr).test(topic);
+                    });
+
+                    if (isMatch) {
+                        const logBox = document.getElementById('custom_listen_log');
+                        if (logBox.innerText.includes("蝑??")) logBox.innerHTML = "";
+                        
+                        const now = new Date().toLocaleTimeString();
+                        let prettyMsg = msgStr;
+                        try {
+                            // ?岫??啁?閮?澆???瞍漁??JSON
+                            prettyMsg = JSON.stringify(JSON.parse(msgStr), null, 2);
+                        } catch(e) {} // 憒?銝 JSON 撠梁雁??璅?
+                        // 撠閮??銝
+                        const logEntry = `
+                            <div style="margin-bottom: 10px; border-bottom: 1px dashed #444; padding-bottom: 10px;">
+                                <span style="color: #888;">[${now}]</span> <b style="color: #00ff00;">${topic}</b><br>
+                                <pre style="margin: 5px 0 0 0; color: #ddd; white-space: pre-wrap;">${prettyMsg}</pre>
+                            </div>
+                        `;
+                        logBox.innerHTML = logEntry + logBox.innerHTML;
+                    }
+                }
+            });
+
+            mqttClient.on('error', function (error) {
+                document.getElementById('global_mqtt_status').innerText = "? MQTT ???憭望?";
+                document.getElementById('global_mqtt_status').style.color = "#ff4444";
+            });
+        }
+
+        // ==========================================
+        // ?芾????典???(Custom Listener)
+        // ==========================================
+        function subscribeCustomTopic() {
+            const topic = document.getElementById('custom_listen_topic').value.trim();
+            if (!topic) return;
+
+            if (mqttClient && mqttClient.connected) {
+                mqttClient.subscribe(topic, (err) => {
+                    if (!err) {
+                        if (!customSubscriptions.includes(topic)) {
+                            customSubscriptions.push(topic);
+                        }
+                        const logBox = document.getElementById('custom_listen_log');
+                        if (logBox.innerText.includes("蝑??")) logBox.innerHTML = "";
+                        
+                        // ?蝟餌絞?內
+                        logBox.innerHTML = `<div style="color: #ff9900; margin-bottom: 10px;">??[蝟餌絞] 撌脤?憪?? ${topic}</div>` + logBox.innerHTML;
+                        document.getElementById('custom_listen_topic').value = ""; // 皜征頛詨獢?                    }
+                });
+            } else {
+                alert("MQTT 撠???嚗?);
+            }
+        }
+
+        function clearCustomLog() {
+            document.getElementById('custom_listen_log').innerHTML = "蝑????...";
+        }
+
+        // ==========================================
+        // 閮剖??”?底蝝啗?????        // ==========================================
+        async function fetchAllDevices() {
+            const grid = document.getElementById('device_grid');
+            grid.innerHTML = "<p>敺??澈頛銝?..</p>";
+            
+            try {
+                const response = await fetch(`http://${SERVER_IP}:8000/devices`);
+                const devicesList = await response.json();
+                
+                deviceDb = {}; 
+                grid.innerHTML = "";
+                
+                if(devicesList.length === 0) {
+                    grid.innerHTML = "<p>鞈?摨怎???遙雿身??/p>";
+                    return;
+                }
+
+                devicesList.forEach(device => {
+                    deviceDb[device.id] = device; 
+                    let types = Array.isArray(device.rt) ? device.rt : [device.rt];
+                    let badges = types.map(t => `<span class="badge">${t.replace('oic.d.', '')}</span>`).join(' ');
+
+                    grid.innerHTML += `
+                        <div class="device-card" onclick="openDeviceDetail('${device.id}')">
+                            <h3>${device.title}</h3>
+                            <p><strong>ID:</strong> ${device.id}</p>
+                            <p>${badges}</p>
+                            <p style="font-size: 12px; color: #999; margin-top: 15px;">暺??脣蝞∠??Ｘ ??/p>
+                        </div>
+                    `;
+                });
+            } catch (error) {
+                grid.innerHTML = `<p style="color:red;">???⊥?????Registration Server: ${error.message}</p>`;
+            }
+        }
+
+        async function fetchSingleDevice() {
+            const uuid = document.getElementById('uuid_input').value;
+            if(!uuid) return;
+            try {
+                const response = await fetch(`http://${SERVER_IP}:8000/devices/${uuid}`);
+                if (!response.ok) throw new Error("?曆??啗府閮剖?");
+                fetchAllDevices();
+                document.getElementById('uuid_input').value = "";
+            } catch (error) {
+                alert(error.message);
+            }
+        }
+
+        function goBackToList() {
+            document.getElementById('view_detail').style.display = 'none';
+            document.getElementById('view_list').style.display = 'block';
+            currentActiveDevice = null;
+            
+            if (mqttClient && mqttClient.connected) {
+                activeSubscriptions.forEach(topic => mqttClient.unsubscribe(topic));
+                // ?? 餈??”???芸????芾???
+                customSubscriptions.forEach(topic => mqttClient.unsubscribe(topic));
+            }
+            activeSubscriptions = [];
+            customSubscriptions = [];
+            clearCustomLog(); // 皜征?恍
+        }
+
+        function openDeviceDetail(uuid) {
+            const profile = deviceDb[uuid];
+            if (!profile) return;
+
+            currentActiveDevice = uuid;
+            document.getElementById('view_list').style.display = 'none';
+            document.getElementById('view_detail').style.display = 'block';
+
+            document.getElementById('dev_name').innerText = profile.title;
+            document.getElementById('dev_uuid').innerText = profile.id;
+            document.getElementById('dev_time').innerText = profile.registered_at ? new Date(profile.registered_at).toLocaleString() : "?芰";
+
+            buildSensorUI(profile);
+            buildRuleEngineUI(profile);
+        }
+
+        function buildSensorUI(profile) {
+            const sensorContainer = document.getElementById('sensor_displays');
+            sensorContainer.innerHTML = ''; 
+            
+            if (mqttClient && mqttClient.connected) {
+                activeSubscriptions.forEach(t => mqttClient.unsubscribe(t));
+            }
+            activeSubscriptions = [];
+
+            for (const [key, prop] of Object.entries(profile.properties)) {
+                if (prop.eps && prop.eps.length > 0) {
+                    const topic = prop.eps[0].topic;
+                    
+                    sensorContainer.innerHTML += `
+                        <div style="margin-bottom: 10px;">
+                            <span class="topic-label">${key.toUpperCase()} (${prop.unit || ''}) | Topic: ${topic}</span>
+                            <div id="data_${key}" class="data-box">蝑?鞈?...</div>
+                        </div>
+                    `;
+
+                    if (mqttClient && mqttClient.connected) {
+                        mqttClient.subscribe(topic);
+                        activeSubscriptions.push(topic);
+                    }
+                }
+            }
+        }
+
+        function buildRuleEngineUI(profile) {
+            const triggerAction = profile.actions.trigger;
+            document.getElementById('conditions_container').innerHTML = ''; 
+
+            if (triggerAction && triggerAction.input_schema) {
+                const schema = triggerAction.input_schema;
+                actionTargetTopic = triggerAction.eps[0].topic;
+
+                populateSelect('rule_op', schema.op.enum);
+                populateSelect('rule_logic', schema.logic.enum);
+                
+                const condProps = schema.conditions.items.properties;
+                schemaSourceEnum = condProps.source.enum;       
+                schemaOperatorEnum = condProps.operator.enum;   
+
+                addConditionRow();
+            } else {
+                document.getElementById('conditions_container').innerHTML = '<p>甇方身???舀閬?撘?閮剖???/p>';
+            }
+        }
+
+        function populateSelect(elementId, optionsArray) {
+            const select = document.getElementById(elementId);
+            select.innerHTML = '';
+            if(optionsArray) {
+                optionsArray.forEach(opt => {
+                    select.innerHTML += `<option value="${opt}">${opt}</option>`;
+                });
+            }
+        }
+
+        function addConditionRow() {
+            if(schemaSourceEnum.length === 0) return; 
+            const container = document.getElementById('conditions_container');
+            const row = document.createElement('div');
+            row.className = 'condition-row';
+            
+            let sourceOptions = schemaSourceEnum.map(s => `<option value="${s}">${s}</option>`).join('');
+            let operatorOptions = schemaOperatorEnum.map(o => `<option value="${o}">${o}</option>`).join('');
+
+            row.innerHTML = `
+                <select class="cond-source">${sourceOptions}</select>
+                <select class="cond-op">${operatorOptions}</select>
+                <input type="number" class="cond-thresh" placeholder="?詨? style="width: 100px;">
+                <button onclick="this.parentElement.remove()" style="background-color: #dc3545; padding: 8px; margin-left: auto;">?芷</button>
+            `;
+            container.appendChild(row);
+        }
+
+        function buildAndSendRule() {
+            const statusEl = document.getElementById('publish_status');
+            const conditions = [];
+            document.querySelectorAll('.condition-row').forEach(row => {
+                conditions.push({
+                    source: row.querySelector('.cond-source').value,
+                    operator: row.querySelector('.cond-op').value,
+                    threshold: parseFloat(row.querySelector('.cond-thresh').value) || 0
+                });
+            });
+
+            let payloadObj = {};
+            try {
+                payloadObj = JSON.parse(document.getElementById('action_payload').value);
+            } catch (e) {
+                alert("Action Payload 敹??臬?瘜? JSON ?澆?嚗?);
+                return;
+            }
+
+            const rulePayload = {
+                op: document.getElementById('rule_op').value,
+                rule_id: parseInt(document.getElementById('rule_id').value),
+                enabled: true,
+                logic: document.getElementById('rule_logic').value,
+                conditions: conditions,
+                action: {
+                    target_topic: document.getElementById('action_topic').value,
+                    payload: payloadObj
+                }
+            };
+
+            const finalJsonStr = JSON.stringify(rulePayload);
+
+            if (mqttClient && mqttClient.connected) {
+                mqttClient.publish(actionTargetTopic, finalJsonStr);
+                
+                statusEl.style.color = "green";
+                statusEl.innerText = "??閬?撌脩? STM32嚗?;
+                setTimeout(() => { statusEl.innerText = ""; }, 3000);
+
+                const logBox = document.getElementById('publish_log');
+                const now = new Date().toLocaleTimeString();
+                
+                if(logBox.innerText.includes("蝑??潮?..")) logBox.innerHTML = "";
+
+                const logEntry = `
+                    <div style="margin-bottom: 15px; border-bottom: 1px dashed #444; padding-bottom: 15px;">
+                        <span style="color: #aaa;">[${now}] ?潮璅?Topic:</span> <b style="color: #ffaa00;">${actionTargetTopic}</b><br>
+                        <span style="color: #aaa;">?潮摰?Payload:</span><br>
+                        <pre style="margin: 5px 0 0 0; color: #00ff00; font-family: monospace;">${JSON.stringify(rulePayload, null, 2)}</pre>
+                    </div>
+                `;
+                logBox.innerHTML = logEntry + logBox.innerHTML; 
+            } else {
+                statusEl.style.color = "red";
+                statusEl.innerText = "??MQTT ?芷??";
+            }
+        }
+    </script>
+</body>
+</html> -->
+<!-- <!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <title>AIoT 閮剖?蝞∠?撟喳</title>
+    <script src="https://unpkg.com/mqtt/dist/mqtt.min.js"></script>
+    <style>
+        body { font-family: 'Segoe UI', sans-serif; margin: 0; background-color: #f0f2f5; color: #333; }
+        .header { background-color: #002b5e; color: white; padding: 15px 30px; box-shadow: 0 2px 4px rgba(0,0,0,0.1); display: flex; justify-content: space-between; align-items: center;}
+        .container { padding: 30px; max-width: 1200px; margin: auto; }
+        
+        .card { background: white; padding: 25px; border-radius: 10px; box-shadow: 0 4px 6px rgba(0,0,0,0.05); margin-bottom: 20px; }
+        
+        /* 閮剖??”撠璅?? */
+        .device-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 20px; margin-top: 20px;}
+        .device-card { background: white; border: 1px solid #e1e4e8; border-radius: 8px; padding: 20px; cursor: pointer; transition: transform 0.2s, box-shadow 0.2s; border-left: 5px solid #0052cc;}
+        .device-card:hover { transform: translateY(-5px); box-shadow: 0 6px 12px rgba(0,0,0,0.1); }
+        .device-card h3 { margin: 0 0 10px 0; color: #0052cc; }
+        .device-card p { margin: 5px 0; font-size: 14px; color: #666; }
+        .badge { display: inline-block; padding: 3px 8px; border-radius: 12px; font-size: 12px; font-weight: bold; background: #e9ecef; color: #495057; }
+
+        /* 閰喟敦閬?撠璅?? */
+        .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+        input, select { padding: 8px; border: 1px solid #ccc; border-radius: 5px; font-size: 14px; margin-right: 5px; }
+        button { padding: 10px 15px; background-color: #0052cc; color: white; border: none; border-radius: 5px; font-size: 14px; cursor: pointer; transition: 0.3s;}
+        button:hover { background-color: #003d99; }
+        button.success { background-color: #00875a; font-size: 16px; font-weight: bold; width: 100%; margin-top: 15px;}
+        button.success:hover { background-color: #006644; }
+        button.secondary { background-color: #6c757d; }
+        .data-box { background: #2b2b2b; color: #00ff00; padding: 15px; border-radius: 5px; font-family: monospace; font-size: 18px;}
+        .condition-row { background: #f8f9fa; padding: 10px; margin-bottom: 10px; border-radius: 5px; border-left: 4px solid #0052cc; display: flex; align-items: center;}
+        .status { font-weight: bold; margin-left: 10px; }
+        .topic-label { font-size: 12px; color: #666; margin-bottom: 5px; display: block; }
+        
+        /* 蝯垢璈遝?遘璅?? */
+        ::-webkit-scrollbar { width: 8px; }
+        ::-webkit-scrollbar-track { background: #1e1e1e; }
+        ::-webkit-scrollbar-thumb { background: #555; border-radius: 4px; }
+        ::-webkit-scrollbar-thumb:hover { background: #888; }
+    </style>
+</head>
+<body>
+
+    <div class="header">
+        <h2 style="margin: 0;">?? AIoT ?楠閮剖?蝞∠?撟喳</h2>
+        <span id="global_mqtt_status" style="font-size: 14px; color: #ccc;">MQTT: 撠???</span>
+    </div>
+
+    <div class="container">
+        
+        <div id="view_list">
+            <div style="display: flex; justify-content: space-between; align-items: center;">
+                <h2>??閮剖??”</h2>
+                <div>
+                    <input type="text" id="uuid_input" placeholder="頛詨 UUID ???..." style="width: 200px;">
+                    <button onclick="fetchSingleDevice()">?閮剖?</button>
+                    <button class="secondary" onclick="fetchAllDevices()">?? ??渡?皜</button>
+                </div>
+            </div>
+            
+            <span id="api_status" class="status"></span>
+            
+            <div id="device_grid" class="device-grid">
+                <p>頛銝哨?隢???..</p>
+            </div>
+        </div>
+
+        <div id="view_detail" style="display: none;">
+            
+            <button class="secondary" onclick="goBackToList()" style="margin-bottom: 20px;">漎?餈?閮剖??”</button>
+            
+            <div class="grid">
+                <div>
+                    <div class="card" style="border-left: 5px solid #00875a;">
+                        <h2 style="margin-top:0;">閮剖?閰喟敦鞈?</h2>
+                        <p><strong>閮剖??迂嚗?/strong> <span id="dev_name" style="font-size: 18px; color:#0052cc;"></span></p>
+                        <p><strong>UUID嚗?/strong> <span id="dev_uuid"></span></p>
+                        <p><strong>閮餃???嚗?/strong> <span id="dev_time"></span></p>
+                    </div>
+                    
+                    <div class="card">
+                        <h2>?單??葫?冽??/h2>
+                        <div id="sensor_displays"></div>
+                    </div>
+                </div>
+
+                <div>
+                    <div class="card" style="border-left: 5px solid #ff9900; height: 90%;">
+                        <h2 style="margin-top:0;">?芾? Topic ????/h2>
+                        <p style="font-size: 12px; color: #666;">?舀?祉摮?嚗?憒??Pi5 ?航撓??<code>/pi5-01/#</code></p>
+                        
+                        <div style="display: flex; margin-bottom: 10px;">
+                            <input type="text" id="custom_listen_topic" placeholder="頛詨閬?賜? Topic..." style="flex: 1;">
+                            <button onclick="subscribeCustomTopic()">??</button>
+                            <button class="secondary" onclick="clearCustomLog()" style="margin-left: 5px;">皜征</button>
+                        </div>
+                        
+                        <div id="custom_listen_log" style="background: #1e1e1e; color: #fff; padding: 15px; border-radius: 5px; font-family: monospace; font-size: 14px; height: 350px; overflow-y: auto; word-break: break-all;">
+                            蝑????...
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="card">
+                <h2>閮剖??批 / ???誘 (Actions)</h2>
+                
+                <div id="ui_stm32_trigger" style="display: none;">
+                    <div style="margin-bottom: 15px;">
+                        <label>?? (OP): </label><select id="rule_op"></select>
+                        <label>閬? ID: </label><input type="number" id="rule_id" value="1" style="width: 60px;">
+                        <label>?摩: </label><select id="rule_logic"></select>
+                    </div>
+
+                    <h4>閫貊璇辣 (Conditions)</h4>
+                    <div id="conditions_container"></div>
+                    <button class="secondary" onclick="addConditionRow()" style="margin-bottom: 15px;">+ ?啣?璇辣</button>
+
+                    <h4>?瑁??? (Action)</h4>
+                    <div style="background: #e9ecef; padding: 15px; border-radius: 5px;">
+                        <label>?格? Topic: </label><input type="text" id="action_topic" style="width: 300px;" value="/pi5-01/actions/inference"><br><br>
+                        <label>Payload (JSON): </label><br>
+                        <textarea id="action_payload" style="width: 100%; height: 60px; font-family: monospace;">{"op": "start", "model": "bird_detection"}</textarea>
+                    </div>
+                </div>
+
+                <div id="ui_pi5_inference" style="display: none;">
+                    <div style="background: #e9ecef; padding: 15px; border-radius: 5px; margin-bottom: 15px;">
+                        <label>?批?誘: </label><select id="inference_cmd"></select>
+                        <label style="margin-left: 15px;">AI 璅∪?: </label><input type="text" id="inference_model" value="bird_detection">
+                    </div>
+                </div>
+
+                <div id="ui_no_action" style="display: none; padding: 15px; color: #666; font-style: italic;">
+                    甇方身????舀隞颱??垢?批????                </div>
+
+                <button class="success" id="btn_send_action" onclick="buildAndSendRule()" style="display: none;">?Ｙ? JSON 銝衣?閮剖?</button>
+                <p id="publish_status" class="status" style="text-align: center; margin-top: 10px;"></p>
+
+                <h4 style="margin-top: 20px;">? 蝬脤??潮???(Console Log)</h4>
+                <div id="publish_log" style="background: #1e1e1e; color: #00ff00; padding: 15px; border-radius: 5px; font-family: monospace; font-size: 14px; height: 150px; overflow-y: auto; word-break: break-all;">
+                    蝑??潮?..
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+    <script>
+        const SERVER_IP = "REPLACE_WITH_YOUR_SERVER_IP"  /* 請換成你自己的 server IP */;
+        
+        let deviceDb = {}; 
+        let currentActiveDevice = null; 
+        let mqttClient = null;
+        let actionTargetTopic = "";
+        
+        let currentActionMode = null; 
+
+        let schemaSourceEnum = [];
+        let schemaOperatorEnum = [];
+        
+        let activeSubscriptions = []; 
+        let customSubscriptions = []; 
+
+        window.onload = function() {
+            initMQTT(); 
+            fetchAllDevices(); 
+        };
+
+        function initMQTT() {
+            const brokerUrl = `ws://${SERVER_IP}:8083/mqtt`; 
+            mqttClient = mqtt.connect(brokerUrl);
+
+            mqttClient.on('connect', function () {
+                document.getElementById('global_mqtt_status').innerText = "? MQTT WebSocket 撌脤??";
+                document.getElementById('global_mqtt_status').style.color = "#00ff00";
+            });
+
+            mqttClient.on('message', function (topic, message) {
+                const msgStr = message.toString();
+
+                if (currentActiveDevice) {
+                    const profile = deviceDb[currentActiveDevice];
+                    for (const [key, prop] of Object.entries(profile.properties)) {
+                        if (prop.eps && prop.eps.length > 0 && prop.eps[0].topic === topic) {
+                            const dataElement = document.getElementById(`data_${key}`);
+                            if (dataElement) {
+                                dataElement.innerText = msgStr;
+                            }
+                        }
+                    }
+                }
+
+                if (customSubscriptions.length > 0) {
+                    const isMatch = customSubscriptions.some(sub => {
+                        const regexStr = "^" + sub.replace(/\+/g, "[^/]+").replace(/#/g, ".*") + "$";
+                        return new RegExp(regexStr).test(topic);
+                    });
+
+                    if (isMatch) {
+                        const logBox = document.getElementById('custom_listen_log');
+                        if (logBox.innerText.includes("蝑??")) logBox.innerHTML = "";
+                        
+                        const now = new Date().toLocaleTimeString();
+                        let prettyMsg = msgStr;
+                        try {
+                            prettyMsg = JSON.stringify(JSON.parse(msgStr), null, 2);
+                        } catch(e) {} 
+
+                        const logEntry = `
+                            <div style="margin-bottom: 10px; border-bottom: 1px dashed #444; padding-bottom: 10px;">
+                                <span style="color: #888;">[${now}]</span> <b style="color: #00ff00;">${topic}</b><br>
+                                <pre style="margin: 5px 0 0 0; color: #ddd; white-space: pre-wrap;">${prettyMsg}</pre>
+                            </div>
+                        `;
+                        logBox.innerHTML = logEntry + logBox.innerHTML;
+                    }
+                }
+            });
+
+            mqttClient.on('error', function (error) {
+                document.getElementById('global_mqtt_status').innerText = "? MQTT ???憭望?";
+                document.getElementById('global_mqtt_status').style.color = "#ff4444";
+            });
+        }
+
+        function subscribeCustomTopic() {
+            const topic = document.getElementById('custom_listen_topic').value.trim();
+            if (!topic) return;
+
+            if (mqttClient && mqttClient.connected) {
+                mqttClient.subscribe(topic, (err) => {
+                    if (!err) {
+                        if (!customSubscriptions.includes(topic)) {
+                            customSubscriptions.push(topic);
+                        }
+                        const logBox = document.getElementById('custom_listen_log');
+                        if (logBox.innerText.includes("蝑??")) logBox.innerHTML = "";
+                        
+                        logBox.innerHTML = `<div style="color: #ff9900; margin-bottom: 10px;">??[蝟餌絞] 撌脤?憪?? ${topic}</div>` + logBox.innerHTML;
+                        document.getElementById('custom_listen_topic').value = ""; 
+                    }
+                });
+            } else {
+                alert("MQTT 撠???嚗?);
+            }
+        }
+
+        function clearCustomLog() {
+            document.getElementById('custom_listen_log').innerHTML = "蝑????...";
+        }
+
+        async function fetchAllDevices() {
+            const grid = document.getElementById('device_grid');
+            grid.innerHTML = "<p>敺??澈頛銝?..</p>";
+            
+            try {
+                const response = await fetch(`http://${SERVER_IP}:8000/devices`);
+                const devicesList = await response.json();
+                
+                deviceDb = {}; 
+                grid.innerHTML = "";
+                
+                if(devicesList.length === 0) {
+                    grid.innerHTML = "<p>鞈?摨怎???遙雿身??/p>";
+                    return;
+                }
+
+                devicesList.forEach(device => {
+                    deviceDb[device.id] = device; 
+                    let types = Array.isArray(device.rt) ? device.rt : [device.rt];
+                    let badges = types.map(t => `<span class="badge">${t.replace('oic.d.', '')}</span>`).join(' ');
+
+                    grid.innerHTML += `
+                        <div class="device-card" onclick="openDeviceDetail('${device.id}')">
+                            <h3>${device.title}</h3>
+                            <p><strong>ID:</strong> ${device.id}</p>
+                            <p>${badges}</p>
+                            <p style="font-size: 12px; color: #999; margin-top: 15px;">暺??脣蝞∠??Ｘ ??/p>
+                        </div>
+                    `;
+                });
+            } catch (error) {
+                grid.innerHTML = `<p style="color:red;">???⊥?????Registration Server: ${error.message}</p>`;
+            }
+        }
+
+        async function fetchSingleDevice() {
+            const uuid = document.getElementById('uuid_input').value;
+            if(!uuid) return;
+            try {
+                const response = await fetch(`http://${SERVER_IP}:8000/devices/${uuid}`);
+                if (!response.ok) throw new Error("?曆??啗府閮剖?");
+                fetchAllDevices();
+                document.getElementById('uuid_input').value = "";
+            } catch (error) {
+                alert(error.message);
+            }
+        }
+
+        function goBackToList() {
+            document.getElementById('view_detail').style.display = 'none';
+            document.getElementById('view_list').style.display = 'block';
+            currentActiveDevice = null;
+            
+            if (mqttClient && mqttClient.connected) {
+                activeSubscriptions.forEach(topic => mqttClient.unsubscribe(topic));
+                customSubscriptions.forEach(topic => mqttClient.unsubscribe(topic));
+            }
+            activeSubscriptions = [];
+            customSubscriptions = [];
+            clearCustomLog(); 
+        }
+
+        function openDeviceDetail(uuid) {
+            const profile = deviceDb[uuid];
+            if (!profile) return;
+
+            currentActiveDevice = uuid;
+            document.getElementById('view_list').style.display = 'none';
+            document.getElementById('view_detail').style.display = 'block';
+
+            document.getElementById('dev_name').innerText = profile.title;
+            document.getElementById('dev_uuid').innerText = profile.id;
+            document.getElementById('dev_time').innerText = profile.registered_at ? new Date(profile.registered_at).toLocaleString() : "?芰";
+
+            buildSensorUI(profile);
+            buildActionUI(profile); 
+        }
+
+        function buildSensorUI(profile) {
+            const sensorContainer = document.getElementById('sensor_displays');
+            sensorContainer.innerHTML = ''; 
+            
+            if (mqttClient && mqttClient.connected) {
+                activeSubscriptions.forEach(t => mqttClient.unsubscribe(t));
+            }
+            activeSubscriptions = [];
+
+            for (const [key, prop] of Object.entries(profile.properties)) {
+                if (prop.eps && prop.eps.length > 0) {
+                    const topic = prop.eps[0].topic;
+                    
+                    sensorContainer.innerHTML += `
+                        <div style="margin-bottom: 10px;">
+                            <span class="topic-label">${key.toUpperCase()} (${prop.unit || ''}) | Topic: ${topic}</span>
+                            <div id="data_${key}" class="data-box">蝑?鞈?...</div>
+                        </div>
+                    `;
+
+                    if (mqttClient && mqttClient.connected) {
+                        mqttClient.subscribe(topic);
+                        activeSubscriptions.push(topic);
+                    }
+                }
+            }
+        }
+
+        function buildActionUI(profile) {
+            const uiStm32 = document.getElementById('ui_stm32_trigger');
+            const uiPi5 = document.getElementById('ui_pi5_inference');
+            const uiNoAction = document.getElementById('ui_no_action');
+            const btnSend = document.getElementById('btn_send_action');
+
+            uiStm32.style.display = 'none';
+            uiPi5.style.display = 'none';
+            uiNoAction.style.display = 'none';
+            btnSend.style.display = 'none';
+            currentActionMode = null;
+
+            if (profile.actions && profile.actions.trigger) {
+                // STM32 璅∪?
+                currentActionMode = 'trigger';
+                uiStm32.style.display = 'block';
+                btnSend.style.display = 'block';
+                
+                const triggerAction = profile.actions.trigger;
+                // ?芸?摰寥嚗?瑟?瘝??? "properties"
+                const schema = triggerAction.input_schema.properties || triggerAction.input_schema;
+                actionTargetTopic = triggerAction.eps[0].topic;
+
+                if (schema.op && schema.op.enum) populateSelect('rule_op', schema.op.enum);
+                if (schema.logic && schema.logic.enum) populateSelect('rule_logic', schema.logic.enum);
+                
+                if (schema.conditions && schema.conditions.items && schema.conditions.items.properties) {
+                    const condProps = schema.conditions.items.properties;
+                    schemaSourceEnum = condProps.source.enum || [];       
+                    schemaOperatorEnum = condProps.operator.enum || [];   
+                }
+
+                document.getElementById('conditions_container').innerHTML = ''; 
+                addConditionRow();
+
+            } else if (profile.actions && profile.actions.inference) {
+                // Pi 5 璅∪?
+                currentActionMode = 'inference';
+                uiPi5.style.display = 'block';
+                btnSend.style.display = 'block';
+
+                const inferenceAction = profile.actions.inference;
+                // ?芸?摰寥嚗?瑟?瘝??? "properties"
+                const schema = inferenceAction.input_schema.properties || inferenceAction.input_schema;
+                actionTargetTopic = inferenceAction.eps[0].topic;
+
+                // ?芸?摰寥嚗?瑟?雿?蝔望 "cmd" ? "op"
+                const cmdEnum = schema.op ? schema.op.enum : (schema.cmd ? schema.cmd.enum : ["start", "stop"]);
+                populateSelect('inference_cmd', cmdEnum);
+                
+                const defaultModel = schema.model ? schema.model.default : "bird_detection";
+                document.getElementById('inference_model').value = defaultModel;
+
+            } else {
+                uiNoAction.style.display = 'block';
+            }
+        }
+
+        function populateSelect(elementId, optionsArray) {
+            const select = document.getElementById(elementId);
+            select.innerHTML = '';
+            if(optionsArray) {
+                optionsArray.forEach(opt => {
+                    select.innerHTML += `<option value="${opt}">${opt}</option>`;
+                });
+            }
+        }
+
+        function addConditionRow() {
+            if(schemaSourceEnum.length === 0) return; 
+            const container = document.getElementById('conditions_container');
+            const row = document.createElement('div');
+            row.className = 'condition-row';
+            
+            let sourceOptions = schemaSourceEnum.map(s => `<option value="${s}">${s}</option>`).join('');
+            let operatorOptions = schemaOperatorEnum.map(o => `<option value="${o}">${o}</option>`).join('');
+
+            row.innerHTML = `
+                <select class="cond-source">${sourceOptions}</select>
+                <select class="cond-op">${operatorOptions}</select>
+                <input type="number" class="cond-thresh" placeholder="?詨? style="width: 100px;">
+                <button onclick="this.parentElement.remove()" style="background-color: #dc3545; padding: 8px; margin-left: auto;">?芷</button>
+            `;
+            container.appendChild(row);
+        }
+
+        function buildAndSendRule() {
+            if (!currentActionMode) return;
+
+            let finalPayload = {};
+
+            if (currentActionMode === 'trigger') {
+                const conditions = [];
+                document.querySelectorAll('.condition-row').forEach(row => {
+                    conditions.push({
+                        source: row.querySelector('.cond-source').value,
+                        operator: row.querySelector('.cond-op').value,
+                        threshold: parseFloat(row.querySelector('.cond-thresh').value) || 0
+                    });
+                });
+
+                let actionPayloadObj = {};
+                try {
+                    actionPayloadObj = JSON.parse(document.getElementById('action_payload').value);
+                } catch (e) {
+                    alert("Action Payload 敹??臬?瘜? JSON ?澆?嚗?);
+                    return;
+                }
+
+                finalPayload = {
+                    op: document.getElementById('rule_op').value,
+                    rule_id: parseInt(document.getElementById('rule_id').value),
+                    enabled: true,
+                    logic: document.getElementById('rule_logic').value,
+                    conditions: conditions,
+                    action: {
+                        target_topic: document.getElementById('action_topic').value,
+                        payload: actionPayloadObj
+                    }
+                };
+
+            } else if (currentActionMode === 'inference') {
+                // ?雿?Pi 5 蝡航?瘙???{"op": "start"}嚗???撖怠
+                finalPayload = {
+                    op: document.getElementById('inference_cmd').value,
+                    model: document.getElementById('inference_model').value
+                };
+            }
+
+            const finalJsonStr = JSON.stringify(finalPayload);
+
+            const statusEl = document.getElementById('publish_status');
+            if (mqttClient && mqttClient.connected) {
+                mqttClient.publish(actionTargetTopic, finalJsonStr);
+                
+                statusEl.style.color = "green";
+                statusEl.innerText = "?????誘撌脫????";
+                setTimeout(() => { statusEl.innerText = ""; }, 3000);
+
+                const logBox = document.getElementById('publish_log');
+                const now = new Date().toLocaleTimeString();
+                
+                if(logBox.innerText.includes("蝑??潮?..")) logBox.innerHTML = "";
+
+                const logEntry = `
+                    <div style="margin-bottom: 15px; border-bottom: 1px dashed #444; padding-bottom: 15px;">
+                        <span style="color: #aaa;">[${now}] ?潮璅?Topic:</span> <b style="color: #ffaa00;">${actionTargetTopic}</b><br>
+                        <span style="color: #aaa;">?潮摰?Payload:</span><br>
+                        <pre style="margin: 5px 0 0 0; color: #00ff00; font-family: monospace;">${JSON.stringify(finalPayload, null, 2)}</pre>
+                    </div>
+                `;
+                logBox.innerHTML = logEntry + logBox.innerHTML; 
+            } else {
+                statusEl.style.color = "red";
+                statusEl.innerText = "??MQTT ?芷??";
+            }
+        }
+    </script>
+</body>
+</html> -->
+
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <title>AIoT 閮剖?蝞∠?撟喳 (?啁??嗆?)</title>
+    <script src="https://unpkg.com/mqtt/dist/mqtt.min.js"></script>
+    <style>
+        body { font-family: 'Segoe UI', sans-serif; margin: 0; background-color: #f0f2f5; color: #333; }
+        .header { background-color: #002b5e; color: white; padding: 15px 30px; box-shadow: 0 2px 4px rgba(0,0,0,0.1); display: flex; justify-content: space-between; align-items: center;}
+        .container { padding: 30px; max-width: 1200px; margin: auto; }
+        
+        .card { background: white; padding: 25px; border-radius: 10px; box-shadow: 0 4px 6px rgba(0,0,0,0.05); margin-bottom: 20px; }
+        
+        /* 閮剖??”撠璅?? */
+        .device-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 20px; margin-top: 20px;}
+        .device-card { background: white; border: 1px solid #e1e4e8; border-radius: 8px; padding: 20px; cursor: pointer; transition: transform 0.2s, box-shadow 0.2s; border-left: 5px solid #0052cc;}
+        .device-card:hover { transform: translateY(-5px); box-shadow: 0 6px 12px rgba(0,0,0,0.1); }
+        .device-card h3 { margin: 0 0 10px 0; color: #0052cc; display: flex; justify-content: space-between; align-items: center;}
+        .device-card p { margin: 5px 0; font-size: 14px; color: #666; }
+        .badge { display: inline-block; padding: 3px 8px; border-radius: 12px; font-size: 12px; font-weight: bold; background: #e9ecef; color: #495057; }
+        .badge.online { background: #00875a; color: white; }
+        .badge.offline { background: #dc3545; color: white; }
+        .badge.role { background: #0052cc; color: white; }
+
+        /* 閰喟敦閬?撠璅?? */
+        .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+        input[type="text"], input[type="number"], select { padding: 8px; border: 1px solid #ccc; border-radius: 5px; font-size: 14px; margin-right: 5px; }
+        input[type="checkbox"] { transform: scale(1.2); margin-right: 5px; cursor: pointer; }
+        button { padding: 10px 15px; background-color: #0052cc; color: white; border: none; border-radius: 5px; font-size: 14px; cursor: pointer; transition: 0.3s;}
+        button:hover { background-color: #003d99; }
+        button.success { background-color: #00875a; font-size: 16px; font-weight: bold; width: 100%; margin-top: 15px;}
+        button.success:hover { background-color: #006644; }
+        button.secondary { background-color: #6c757d; }
+        .data-box { background: #2b2b2b; color: #00ff00; padding: 15px; border-radius: 5px; font-family: monospace; font-size: 18px;}
+        .condition-row { background: #f8f9fa; padding: 10px; margin-bottom: 10px; border-radius: 5px; border-left: 4px solid #0052cc; display: flex; align-items: center;}
+        .status { font-weight: bold; margin-left: 10px; }
+        .topic-label { font-size: 12px; color: #666; margin-bottom: 5px; display: block; }
+        
+        /* 蝯垢璈遝?遘璅?? */
+        ::-webkit-scrollbar { width: 8px; }
+        ::-webkit-scrollbar-track { background: #1e1e1e; }
+        ::-webkit-scrollbar-thumb { background: #555; border-radius: 4px; }
+        ::-webkit-scrollbar-thumb:hover { background: #888; }
+
+        /* ===== ?啣???閬賢? Tab 撠璅?? ===== */
+        .tabs { display: flex; gap: 5px; margin-left: 30px; }
+        .tab-link { 
+            color: #a0b9d9; 
+            text-decoration: none; 
+            padding: 10px 20px; 
+            font-size: 16px; 
+            font-weight: bold;
+            border-radius: 8px 8px 0 0; 
+            transition: all 0.3s ease;
+            display: flex;
+            align-items: center;
+        }
+        .tab-link:hover { background-color: rgba(255, 255, 255, 0.1); color: white; }
+        .tab-link.active { 
+            background-color: #f0f2f5; 
+            color: #002b5e; 
+            box-shadow: 0 -2px 5px rgba(0,0,0,0.1);
+        }
+    </style>
+</head>
+<body>
+
+    <div class="header" style="padding-bottom: 0;">
+        <div style="display: flex; align-items: flex-end;">
+            <h2 style="margin: 0; padding-bottom: 15px;">?? AIoT ?楠閮剖?蝞∠?撟喳</h2>
+            
+            <div class="tabs">
+                <a href="#" class="tab-link active">? 閮剖?銝餅??/a>
+                <a href="http://REPLACE_WITH_YOUR_SERVER_IP:5000" class="tab-link">? AI ?拍???銵?/a>
+            </div>
+        </div>
+        <span id="global_mqtt_status" style="font-size: 14px; color: #ccc; padding-bottom: 15px;">MQTT: 撠???</span>
+    </div>
+
+    <div class="container">
+        
+        <div id="view_list">
+            <div style="display: flex; justify-content: space-between; align-items: center;">
+                <h2>??閮剖??”</h2>
+                <div>
+                    <input type="text" id="uuid_input" placeholder="頛詨 Device ID..." style="width: 200px;">
+                    <button onclick="fetchSingleDevice()">?閮剖?</button>
+                    <button class="secondary" onclick="fetchAllDevices()">?? ??渡?</button>
+                </div>
+            </div>
+            
+            <div id="device_grid" class="device-grid">
+                <p>頛銝哨?隢???..</p>
+            </div>
+        </div>
+
+        <div id="view_detail" style="display: none;">
+            
+            <button class="secondary" onclick="goBackToList()" style="margin-bottom: 20px;">漎?餈?閮剖??”</button>
+            
+            <div class="grid">
+                <div>
+                    <div class="card" style="border-left: 5px solid #00875a;">
+                        <h2 style="margin-top:0;">閮剖?閰喟敦鞈?</h2>
+                        <p><strong>閮剖??迂嚗?/strong> <span id="dev_name" style="font-size: 18px; color:#0052cc;"></span></p>
+                        <p><strong>Device ID嚗?/strong> <span id="dev_uuid"></span></p>
+                        <p><strong>???</strong> <span id="dev_status"></span></p>
+                        <p><strong>?敺暑????</strong> <span id="dev_time"></span></p>
+                    </div>
+                    
+                    <div class="card">
+                        <h2>?單??葫?冽??(Telemetry)</h2>
+                        <div id="sensor_displays"></div>
+                    </div>
+                </div>
+
+                <div>
+                    <div class="card" style="border-left: 5px solid #ff9900; height: 90%;">
+                        <h2 style="margin-top:0;">?芾? Topic ????/h2>
+                        <p style="font-size: 12px; color: #666;">?舀?祉摮?嚗?憒??Pi5 ?航撓??<code>/pi5-01/#</code></p>
+                        
+                        <div style="display: flex; margin-bottom: 10px;">
+                            <input type="text" id="custom_listen_topic" placeholder="頛詨閬?賜? Topic..." style="flex: 1;">
+                            <button onclick="subscribeCustomTopic()">??</button>
+                            <button class="secondary" onclick="clearCustomLog()" style="margin-left: 5px;">皜征</button>
+                        </div>
+                        
+                        <div id="custom_listen_log" style="background: #1e1e1e; color: #fff; padding: 15px; border-radius: 5px; font-family: monospace; font-size: 14px; height: 350px; overflow-y: auto; word-break: break-all;">
+                            蝑????...
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="card">
+                <h2>閮剖??批 / ???誘 (Commands)</h2>
+                
+                <div id="ui_stm32_trigger" style="display: none;">
+                    <div style="margin-bottom: 15px; display: flex; align-items: center; flex-wrap: wrap; gap: 10px;">
+                        <div>
+                            <label>?? (OP): </label><select id="rule_op"></select>
+                        </div>
+                        <div>
+                            <label>閬? ID: </label><input type="number" id="rule_id" value="1" style="width: 60px;">
+                        </div>
+                        <div>
+                            <label>?摩: </label><select id="rule_logic"></select>
+                        </div>
+                        <div style="display: flex; align-items: center; background: #e9ecef; padding: 5px 10px; border-radius: 5px;">
+                            <input type="checkbox" id="rule_enabled" checked>
+                            <label for="rule_enabled" style="cursor: pointer; font-weight: bold; color: #0052cc;">?閬? (Enabled)</label>
+                        </div>
+                    </div>
+
+                    <h4>閫貊璇辣 (Conditions)</h4>
+                    <div id="conditions_container"></div>
+                    <button class="secondary" onclick="addConditionRow()" style="margin-bottom: 15px;">+ ?啣?璇辣</button>
+
+                    <h4>?瑁??? (Action)</h4>
+                    <div style="background: #e9ecef; padding: 15px; border-radius: 5px;">
+                        <label>?格? Topic: </label><input type="text" id="action_topic" style="width: 300px;" value="/pi5-01/commands/inference"><br><br>
+                        <label>Payload (JSON): </label><br>
+                        <textarea id="action_payload" style="width: 100%; height: 60px; font-family: monospace;">{"op": "start", "model": "bird_detection"}</textarea>
+                    </div>
+                </div>
+
+                <div id="ui_pi5_inference" style="display: none;">
+                    <div style="background: #e9ecef; padding: 15px; border-radius: 5px; margin-bottom: 15px;">
+                        <label>?批?誘: </label><select id="inference_cmd"></select>
+                        <label style="margin-left: 15px;">AI 璅∪?: </label><input type="text" id="inference_model" value="bird_detection">
+                    </div>
+                </div>
+
+                <div id="ui_no_action" style="display: none; padding: 15px; color: #666; font-style: italic;">
+                    甇方身????酉?遙雿?蝡舀?嗆?隞扎?                </div>
+
+                <button class="success" id="btn_send_action" onclick="buildAndSendRule()" style="display: none;">?Ｙ? JSON 銝衣?閮剖?</button>
+                <p id="publish_status" class="status" style="text-align: center; margin-top: 10px;"></p>
+
+                <h4 style="margin-top: 20px;">? 蝬脤??潮???(Console Log)</h4>
+                <div id="publish_log" style="background: #1e1e1e; color: #00ff00; padding: 15px; border-radius: 5px; font-family: monospace; font-size: 14px; height: 150px; overflow-y: auto; word-break: break-all;">
+                    蝑??潮?..
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+    <script>
+        const SERVER_IP = "REPLACE_WITH_YOUR_SERVER_IP"  /* 請換成你自己的 server IP */;
+        
+        let deviceDb = {}; 
+        let currentActiveDevice = null; 
+        let mqttClient = null;
+        let actionTargetTopic = "";
+        let currentActionMode = null; 
+
+        // ??璇辣?賊?
+        let schemaSourceEnum = [];
+        let schemaOperatorEnum = [">", "<", "==", ">=", "<=", "!="]; 
+        
+        let activeSubscriptions = []; 
+        let customSubscriptions = []; 
+
+        window.onload = function() {
+            initMQTT(); 
+            fetchAllDevices(); 
+        };
+
+        function initMQTT() {
+            const brokerUrl = `ws://${SERVER_IP}:8083/mqtt`; 
+            mqttClient = mqtt.connect(brokerUrl);
+
+            mqttClient.on('connect', function () {
+                document.getElementById('global_mqtt_status').innerText = "? MQTT WebSocket 撌脤??";
+                document.getElementById('global_mqtt_status').style.color = "#00ff00";
+            });
+
+            mqttClient.on('message', function (topic, message) {
+                const msgStr = message.toString();
+
+                if (currentActiveDevice) {
+                    const profile = deviceDb[currentActiveDevice];
+                    const telemetry = profile.telemetry || {};
+                    
+                    for (const [key, prop] of Object.entries(telemetry)) {
+                        if (prop.topic === topic) {
+                            const dataElement = document.getElementById(`data_${key}`);
+                            if (dataElement) {
+                                dataElement.innerText = msgStr;
+                            }
+                        }
+                    }
+                }
+
+                if (customSubscriptions.length > 0) {
+                    const isMatch = customSubscriptions.some(sub => {
+                        const regexStr = "^" + sub.replace(/\+/g, "[^/]+").replace(/#/g, ".*") + "$";
+                        return new RegExp(regexStr).test(topic);
+                    });
+
+                    if (isMatch) {
+                        const logBox = document.getElementById('custom_listen_log');
+                        if (logBox.innerText.includes("蝑??")) logBox.innerHTML = "";
+                        
+                        const now = new Date().toLocaleTimeString();
+                        let prettyMsg = msgStr;
+                        try { prettyMsg = JSON.stringify(JSON.parse(msgStr), null, 2); } catch(e) {} 
+
+                        const logEntry = `
+                            <div style="margin-bottom: 10px; border-bottom: 1px dashed #444; padding-bottom: 10px;">
+                                <span style="color: #888;">[${now}]</span> <b style="color: #00ff00;">${topic}</b><br>
+                                <pre style="margin: 5px 0 0 0; color: #ddd; white-space: pre-wrap;">${prettyMsg}</pre>
+                            </div>
+                        `;
+                        logBox.innerHTML = logEntry + logBox.innerHTML;
+                    }
+                }
+            });
+
+            mqttClient.on('error', function () {
+                document.getElementById('global_mqtt_status').innerText = "? MQTT ???憭望?";
+                document.getElementById('global_mqtt_status').style.color = "#ff4444";
+            });
+        }
+
+        function subscribeCustomTopic() {
+            const topic = document.getElementById('custom_listen_topic').value.trim();
+            if (!topic) return;
+
+            if (mqttClient && mqttClient.connected) {
+                mqttClient.subscribe(topic, (err) => {
+                    if (!err) {
+                        if (!customSubscriptions.includes(topic)) customSubscriptions.push(topic);
+                        const logBox = document.getElementById('custom_listen_log');
+                        if (logBox.innerText.includes("蝑??")) logBox.innerHTML = "";
+                        
+                        logBox.innerHTML = `<div style="color: #ff9900; margin-bottom: 10px;">??[蝟餌絞] 撌脤?憪?? ${topic}</div>` + logBox.innerHTML;
+                        document.getElementById('custom_listen_topic').value = ""; 
+                    }
+                });
+            } else {
+                alert("MQTT 撠???嚗?);
+            }
+        }
+
+        function clearCustomLog() {
+            document.getElementById('custom_listen_log').innerHTML = "蝑????...";
+        }
+
+        async function fetchAllDevices() {
+            const grid = document.getElementById('device_grid');
+            grid.innerHTML = "<p>敺??澈頛銝?..</p>";
+            
+            try {
+                const response = await fetch(`http://${SERVER_IP}:8000/devices`);
+                const devicesList = await response.json();
+                
+                deviceDb = {}; 
+                grid.innerHTML = "";
+                
+                if(devicesList.length === 0) {
+                    grid.innerHTML = "<p>鞈?摨怎???遙雿身??/p>";
+                    return;
+                }
+
+                devicesList.forEach(device => {
+                    const d_id = device.device_id;
+                    deviceDb[d_id] = device; 
+                    
+                    let roleBadge = `<span class="badge role">${device.role.toUpperCase()}</span>`;
+                    let statusClass = device.status === 'online' ? 'online' : 'offline';
+                    let statusText = device.status === 'online' ? '? Online' : '??Offline';
+                    let statusBadge = `<span class="badge ${statusClass}">${statusText}</span>`;
+                    let tags = (device.functionality_tags || []).map(t => `<span class="badge">${t}</span>`).join(' ');
+
+                    grid.innerHTML += `
+                        <div class="device-card" onclick="openDeviceDetail('${d_id}')">
+                            <h3>${device.title || '?芸?身??} ${statusBadge}</h3>
+                            <p><strong>ID:</strong> ${d_id}</p>
+                            <p>${roleBadge} ${tags}</p>
+                            <p style="font-size: 12px; color: #999; margin-top: 15px;">暺??脣蝞∠??Ｘ ??/p>
+                        </div>
+                    `;
+                });
+            } catch (error) {
+                grid.innerHTML = `<p style="color:red;">???⊥?????Server: ${error.message}</p>`;
+            }
+        }
+
+        async function fetchSingleDevice() {
+            const uuid = document.getElementById('uuid_input').value;
+            if(!uuid) return;
+            try {
+                const response = await fetch(`http://${SERVER_IP}:8000/devices/${uuid}`);
+                if (!response.ok) throw new Error("?曆??啗府閮剖?");
+                fetchAllDevices();
+                document.getElementById('uuid_input').value = "";
+            } catch (error) {
+                alert(error.message);
+            }
+        }
+
+        function goBackToList() {
+            document.getElementById('view_detail').style.display = 'none';
+            document.getElementById('view_list').style.display = 'block';
+            currentActiveDevice = null;
+            
+            if (mqttClient && mqttClient.connected) {
+                activeSubscriptions.forEach(topic => mqttClient.unsubscribe(topic));
+                customSubscriptions.forEach(topic => mqttClient.unsubscribe(topic));
+            }
+            activeSubscriptions = [];
+            customSubscriptions = [];
+            clearCustomLog(); 
+        }
+
+        function openDeviceDetail(uuid) {
+            const profile = deviceDb[uuid];
+            if (!profile) return;
+
+            currentActiveDevice = uuid;
+            document.getElementById('view_list').style.display = 'none';
+            document.getElementById('view_detail').style.display = 'block';
+
+            document.getElementById('dev_name').innerText = profile.title || '?芸?身??;
+            document.getElementById('dev_uuid').innerText = profile.device_id;
+            
+            let statusVal = profile.status || 'online';
+            let statusClass = statusVal === 'online' ? 'online' : 'offline';
+            document.getElementById('dev_status').innerHTML = `<span class="badge ${statusClass}">${statusVal.toUpperCase()}</span>`;
+            
+            document.getElementById('dev_time').innerText = profile.last_seen ? new Date(profile.last_seen + 'Z').toLocaleString() : "?芰";
+
+            buildSensorUI(profile);
+            buildActionUI(profile); 
+        }
+
+        function buildSensorUI(profile) {
+            const sensorContainer = document.getElementById('sensor_displays');
+            sensorContainer.innerHTML = ''; 
+            
+            if (mqttClient && mqttClient.connected) activeSubscriptions.forEach(t => mqttClient.unsubscribe(t));
+            activeSubscriptions = [];
+
+            const telemetry = profile.telemetry || {};
+
+            if (Object.keys(telemetry).length === 0) {
+                sensorContainer.innerHTML = '<p style="color:#666;">甇方身???酉??皜砍?豢? (Telemetry)??/p>';
+                return;
+            }
+
+            for (const [key, prop] of Object.entries(telemetry)) {
+                const topic = prop.topic;
+                if (topic) {
+                    sensorContainer.innerHTML += `
+                        <div style="margin-bottom: 10px;">
+                            <span class="topic-label">${key.toUpperCase()} (${prop.unit || ''}) | Topic: ${topic}</span>
+                            <div id="data_${key}" class="data-box">蝑?鞈?...</div>
+                        </div>
+                    `;
+                    if (mqttClient && mqttClient.connected) {
+                        mqttClient.subscribe(topic);
+                        activeSubscriptions.push(topic);
+                    }
+                }
+            }
+        }
+
+        function buildActionUI(profile) {
+            const uiStm32 = document.getElementById('ui_stm32_trigger');
+            const uiPi5 = document.getElementById('ui_pi5_inference');
+            const uiNoAction = document.getElementById('ui_no_action');
+            const btnSend = document.getElementById('btn_send_action');
+
+            uiStm32.style.display = 'none';
+            uiPi5.style.display = 'none';
+            uiNoAction.style.display = 'none';
+            btnSend.style.display = 'none';
+            currentActionMode = null;
+
+            const commands = profile.commands || {};
+
+            // ?? 1. ?寞??斗 "trigger" (???trigger_rule)
+            if (commands.trigger) {
+                currentActionMode = 'trigger';
+                uiStm32.style.display = 'block';
+                btnSend.style.display = 'block';
+                
+                const cmdConfig = commands.trigger;
+                const schema = cmdConfig.payload_schema || {};
+                actionTargetTopic = cmdConfig.topic;
+
+                if (schema.op && schema.op.enum) populateSelect('rule_op', schema.op.enum);
+                if (schema.logic && schema.logic.enum) populateSelect('rule_logic', schema.logic.enum);
+                
+                schemaSourceEnum = Object.keys(profile.telemetry || {});
+                if(schemaSourceEnum.length === 0) schemaSourceEnum = ["?∪?冽?皜砍"];
+
+                document.getElementById('conditions_container').innerHTML = ''; 
+                addConditionRow();
+
+            } else if (commands.start_inference) {
+                currentActionMode = 'start_inference';
+                uiPi5.style.display = 'block';
+                btnSend.style.display = 'block';
+
+                const cmdConfig = commands.start_inference;
+                const schema = cmdConfig.payload_schema || {};
+                actionTargetTopic = cmdConfig.topic;
+
+                if (schema.op && schema.op.enum) populateSelect('inference_cmd', schema.op.enum);
+                
+                const defaultModel = schema.model?.default || "bird_detection";
+                document.getElementById('inference_model').value = defaultModel;
+
+            } else {
+                uiNoAction.style.display = 'block';
+            }
+        }
+
+        function populateSelect(elementId, optionsArray) {
+            const select = document.getElementById(elementId);
+            select.innerHTML = '';
+            if(optionsArray) {
+                optionsArray.forEach(opt => {
+                    select.innerHTML += `<option value="${opt}">${opt}</option>`;
+                });
+            }
+        }
+
+        function addConditionRow() {
+            if(schemaSourceEnum.length === 0) return; 
+            const container = document.getElementById('conditions_container');
+            const row = document.createElement('div');
+            row.className = 'condition-row';
+            
+            let sourceOptions = schemaSourceEnum.map(s => `<option value="${s}">${s}</option>`).join('');
+            let operatorOptions = schemaOperatorEnum.map(o => `<option value="${o}">${o}</option>`).join('');
+
+            row.innerHTML = `
+                <select class="cond-source">${sourceOptions}</select>
+                <select class="cond-op">${operatorOptions}</select>
+                <input type="number" class="cond-thresh" placeholder="?詨? style="width: 100px;">
+                <button onclick="this.parentElement.remove()" style="background-color: #dc3545; padding: 8px; margin-left: auto;">?芷</button>
+            `;
+            container.appendChild(row);
+        }
+
+        function buildAndSendRule() {
+            if (!currentActionMode) return;
+
+            let finalPayload = {};
+
+            // ?? ?ㄐ?斗?寧撠???'trigger'
+            if (currentActionMode === 'trigger') {
+                const conditions = [];
+                document.querySelectorAll('.condition-row').forEach(row => {
+                    conditions.push({
+                        source: row.querySelector('.cond-source').value,
+                        operator: row.querySelector('.cond-op').value,
+                        threshold: parseFloat(row.querySelector('.cond-thresh').value) || 0
+                    });
+                });
+
+                let actionPayloadObj = {};
+                try {
+                    actionPayloadObj = JSON.parse(document.getElementById('action_payload').value);
+                } catch (e) {
+                    alert("Action Payload 敹??臬?瘜? JSON ?澆?嚗?);
+                    return;
+                }
+
+                // ?? ?啣?霈??HTML 銝? rule_enabled ???銝血?鋆?Payload 銝?                finalPayload = {
+                    op: document.getElementById('rule_op').value,
+                    rule_id: parseInt(document.getElementById('rule_id').value),
+                    enabled: document.getElementById('rule_enabled').checked,
+                    logic: document.getElementById('rule_logic').value,
+                    conditions: conditions,
+                    action: {
+                        target_topic: document.getElementById('action_topic').value,
+                        payload: actionPayloadObj
+                    }
+                };
+
+            } else if (currentActionMode === 'start_inference') {
+                finalPayload = {
+                    op: document.getElementById('inference_cmd').value,
+                    model: document.getElementById('inference_model').value
+                };
+            }
+
+            const finalJsonStr = JSON.stringify(finalPayload);
+
+            const statusEl = document.getElementById('publish_status');
+            if (mqttClient && mqttClient.connected) {
+                if(!actionTargetTopic) {
+                    alert("?航炊嚗?曉閰脰身?酉?? Target Topic嚗?);
+                    return;
+                }
+
+                mqttClient.publish(actionTargetTopic, finalJsonStr);
+                
+                statusEl.style.color = "green";
+                statusEl.innerText = "?????誘撌脫????";
+                setTimeout(() => { statusEl.innerText = ""; }, 3000);
+
+                const logBox = document.getElementById('publish_log');
+                const now = new Date().toLocaleTimeString();
+                
+                if(logBox.innerText.includes("蝑??潮?..")) logBox.innerHTML = "";
+
+                const logEntry = `
+                    <div style="margin-bottom: 15px; border-bottom: 1px dashed #444; padding-bottom: 15px;">
+                        <span style="color: #aaa;">[${now}] ?潮璅?Topic:</span> <b style="color: #ffaa00;">${actionTargetTopic}</b><br>
+                        <span style="color: #aaa;">?潮摰?Payload:</span><br>
+                        <pre style="margin: 5px 0 0 0; color: #00ff00; font-family: monospace;">${JSON.stringify(finalPayload, null, 2)}</pre>
+                    </div>
+                `;
+                logBox.innerHTML = logEntry + logBox.innerHTML; 
+            } else {
+                statusEl.style.color = "red";
+                statusEl.innerText = "??MQTT ?芷??";
+            }
+        }
+    </script>
+</body>
+</html>

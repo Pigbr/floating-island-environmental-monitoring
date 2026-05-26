@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Omni-IoT Orchestrator Web</title>
+    <style>
+        body { 
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; 
+            margin: 0; 
+            display: flex; 
+            height: 100vh; 
+            background-color: #f4f7f6; 
+            overflow: hidden; /* 隱藏整個頁面的捲動條 */
+        }
+        
+        /* 聊天區：現在佔據主畫面 */
+        .chat-container { 
+            flex: 1; /* 佔滿剩餘空間 */
+            display: flex; 
+            flex-direction: column; 
+            background: #fff; 
+            transition: margin-right 0.3s ease; /* 開啟側邊欄時的動畫 */
+        }
+        .header { 
+            background: #2c3e50; 
+            color: white; 
+            padding: 15px 20px; 
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-weight: bold; 
+        }
+        .messages { 
+            flex: 1; 
+            padding: 20px 10%; /* 讓對話框往中間集中一點 */
+            overflow-y: auto; 
+            display: flex; 
+            flex-direction: column; 
+            gap: 15px; 
+        }
+        .msg { padding: 12px 18px; border-radius: 8px; max-width: 70%; line-height: 1.5; word-wrap: break-word; }
+        .msg.user { background: #3498db; color: white; align-self: flex-end; }
+        .msg.bot { background: #ecf0f1; color: #2c3e50; align-self: flex-start; }
+        .input-area { 
+            display: flex; 
+            padding: 20px 10%; 
+            border-top: 1px solid #ddd; 
+            background: #fafafa; 
+        }
+        input[type="text"] { flex: 1; padding: 12px; border: 1px solid #ccc; border-radius: 4px; font-size: 16px; outline: none; }
+        button { padding: 10px 20px; margin-left: 10px; background: #2ecc71; color: white; border: none; border-radius: 4px; cursor: pointer; font-size: 16px; transition: 0.2s; }
+        button:hover { background: #27ae60; }
+        
+        /* 開啟圖表按鈕 */
+        .toggle-btn { background: #e67e22; border-radius: 20px; padding: 8px 15px; font-size: 14px; }
+        .toggle-btn:hover { background: #d35400; }
+
+        /* 圖表側邊滑動面板 (Drawer) */
+        .charts-sidebar { 
+            position: fixed;
+            top: 0;
+            right: -450px; /* 預設隱藏在畫面右側外面 */
+            width: 400px; 
+            height: 100vh; 
+            background: #fdfdfd; 
+            box-shadow: -5px 0 15px rgba(0,0,0,0.1);
+            display: flex; 
+            flex-direction: column; 
+            transition: right 0.3s ease-in-out; /* 滑動動畫 */
+            z-index: 1000;
+        }
+        /* 當加上 open class 時，滑入畫面 */
+        .charts-sidebar.open { right: 0; }
+
+        .charts-header { 
+            background: #34495e; 
+            color: white; 
+            padding: 15px; 
+            display: flex; 
+            justify-content: space-between; 
+            align-items: center; 
+        }
+        .charts-header button { background: transparent; border: 1px solid white; padding: 5px 10px; font-size: 14px; }
+        .charts-header button:hover { background: rgba(255,255,255,0.2); }
+        .charts-grid { 
+            flex: 1; 
+            padding: 20px; 
+            overflow-y: auto; 
+            display: flex; 
+            flex-direction: column; 
+            gap: 20px; 
+            align-items: center; 
+        }
+        .chart-card { width: 100%; background: white; border: 1px solid #ddd; border-radius: 8px; padding: 10px; box-shadow: 0 2px 5px rgba(0,0,0,0.05); text-align: center; box-sizing: border-box;}
+        .chart-card img { max-width: 100%; height: auto; border-radius: 4px; }
+        .chart-card h4 { margin: 10px 0 0 0; color: #555; font-size: 14px;}
+        
+        /* 遮罩 (選用：開啟圖表時背後變暗) */
+        .overlay {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.3); z-index: 999;
+            display: none; opacity: 0; transition: opacity 0.3s;
+        }
+        .overlay.active { display: block; opacity: 1; }
+
+    </style>
+</head>
+<body>
+
+    <div class="chat-container">
+        <div class="header">
+            <span>🌐 Omni-IoT Orchestrator</span>
+            <button class="toggle-btn" onclick="toggleSidebar()">📊 圖表空間</button>
+        </div>
+        <div class="messages" id="messages">
+            <div class="msg bot">你好！我是 IoT 助理。你可以對我下達設備指令，或請我繪製數據分析圖表。</div>
+        </div>
+        <div class="input-area">
+            <input type="text" id="userInput" placeholder="輸入您的指令 (例如：幫我畫出溫度趨勢圖)..." onkeypress="if(event.key === 'Enter') sendMessage()">
+            <button onclick="sendMessage()">發送</button>
+        </div>
+    </div>
+
+    <div class="overlay" id="overlay" onclick="toggleSidebar()"></div>
+
+    <div class="charts-sidebar" id="chartsSidebar">
+        <div class="charts-header">
+            <span>📊 數據圖表 (/charts)</span>
+            <div>
+                <button onclick="loadCharts()">🔄 更新</button>
+                <button onclick="toggleSidebar()">✖ 關閉</button>
+            </div>
+        </div>
+        <div class="charts-grid" id="chartsGrid">
+            </div>
+    </div>
+
+    <script>
+        // 側邊欄開關邏輯
+        function toggleSidebar() {
+            const sidebar = document.getElementById('chartsSidebar');
+            const overlay = document.getElementById('overlay');
+            sidebar.classList.toggle('open');
+            
+            if (sidebar.classList.contains('open')) {
+                overlay.classList.add('active');
+                loadCharts(); // 每次打開時自動更新圖表
+            } else {
+                overlay.classList.remove('active');
+                setTimeout(() => { overlay.style.display = 'none'; }, 300); // 等動畫結束再隱藏
+            }
+        }
+
+        // 傳送訊息
+        async function sendMessage() {
+            const inputField = document.getElementById('userInput');
+            const message = inputField.value.trim();
+            if (!message) return;
+
+            appendMessage('user', message);
+            inputField.value = '';
+            
+            const loadingId = 'loading-' + Date.now();
+            appendMessage('bot', '🤖 助理正在處理您的請求...', loadingId);
+
+            try {
+                const response = await fetch('/api/chat', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ message: message })
+                });
+                const data = await response.json();
+                
+                document.getElementById(loadingId).remove();
+                appendMessage('bot', data.reply);
+                
+                // 收到回覆後，如果在背景產生了圖表，雖然不主動彈出側邊欄，但先更新好內容
+                loadCharts();
+            } catch (error) {
+                document.getElementById(loadingId).remove();
+                appendMessage('bot', '❌ 連線錯誤，請檢查後端服務。');
+            }
+        }
+
+        // 新增訊息到畫面
+        function appendMessage(sender, text, id = '') {
+            const messagesDiv = document.getElementById('messages');
+            const msgDiv = document.createElement('div');
+            msgDiv.className = 'msg ' + sender;
+            if (id) msgDiv.id = id;
+            
+            msgDiv.innerHTML = text.replace(/\n/g, '<br>');
+            messagesDiv.appendChild(msgDiv);
+            messagesDiv.scrollTop = messagesDiv.scrollHeight;
+        }
+
+        // 載入 /charts 目錄內的圖表
+        async function loadCharts() {
+            const grid = document.getElementById('chartsGrid');
+            try {
+                const response = await fetch('/api/charts/list');
+                const data = await response.json();
+                
+                grid.innerHTML = ''; 
+                
+                if (data.charts.length === 0) {
+                    grid.innerHTML = '<div style="color: #888; margin-top: 50px;">目前 /charts 目錄中沒有圖表檔案。</div>';
+                    return;
+                }
+
+                data.charts.forEach(filename => {
+                    const card = document.createElement('div');
+                    card.className = 'chart-card';
+                    card.innerHTML = `
+                        <a href="/charts/${filename}" target="_blank" title="點擊放大查看">
+                            <img src="/charts/${filename}?t=${new Date().getTime()}" alt="${filename}">
+                        </a>
+                        <h4>${filename}</h4>
+                    `;
+                    grid.appendChild(card);
+                });
+            } catch (error) {
+                grid.innerHTML = '<div style="color: red;">無法載入圖表，請檢查連線。</div>';
+            }
+        }
+
+        // 網頁初次載入時先抓一次圖表放在背景
+        window.onload = loadCharts;
+    </script>
+</body>
+</html>

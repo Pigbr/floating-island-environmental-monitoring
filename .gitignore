@@ -1,0 +1,41 @@
+# ---- Secrets ----
+.env
+**/secrets.h
+**/secrets.json
+
+# ---- Big binaries ----
+*.hef           # Hailo compiled models — distributed via GitHub Releases
+*.mp4
+*.avi
+
+# ---- STM32CubeIDE build artifacts ----
+**/Debug/
+**/Release/
+*.elf
+*.list
+*.map
+*.o
+*.d
+*.cyclo
+*.su
+
+# ---- Python ----
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.venv/
+venv/
+
+# ---- Logs / runtime data ----
+*.log
+**/log/
+**/logs/
+**/nohup.out
+**/run.log
+
+# ---- Editor / OS ----
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

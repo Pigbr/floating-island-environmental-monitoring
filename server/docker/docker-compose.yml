@@ -1,0 +1,33 @@
+# Local MQTT broker for the WoT IoT platform.
+#
+# Usage:
+#   docker compose up -d
+#
+# Ports:
+#   1883  - MQTT (plain TCP)
+#   8083  - MQTT over WebSocket
+#   18083 - EMQX dashboard (default login: admin / public — change in prod)
+#
+# Persisted volumes keep configuration, data, and logs across container restarts.
+
+services:
+  emqx:
+    image: emqx/emqx:5.6
+    container_name: emqx
+    restart: unless-stopped
+    ports:
+      - "1883:1883"
+      - "8083:8083"
+      - "18083:18083"
+    environment:
+      EMQX_NAME: emqx
+      EMQX_HOST: 127.0.0.1
+    volumes:
+      - emqx_data:/opt/emqx/data
+      - emqx_log:/opt/emqx/log
+      - emqx_etc:/opt/emqx/etc
+
+volumes:
+  emqx_data:
+  emqx_log:
+  emqx_etc:

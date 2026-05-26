@@ -1,0 +1,185 @@
+{
+  "@context": [
+    "https://www.w3.org/2022/wot/td/v1.1",
+    {
+      "mqv": "https://www.w3.org/2022/wot/mqtt#",
+      "saref": "https://w3id.org/saref#"
+    }
+  ],
+  "id": "urn:dev:mac:stm32-acoustic-sentinel-01",
+  "title": "Acoustic Edge Sentinel",
+  "@type": ["Thing", "saref:Sensor"],
+  "securityDefinitions": {
+    "basic_sc": {
+      "scheme": "basic",
+      "in": "header"
+    }
+  },
+  "security": "basic_sc",
+  "properties": {
+    "temperature": {
+      "title": "Temperature",
+      "type": "number",
+      "unit": "Cel",
+      "observable": true,
+      "forms": [
+        {
+          "href": "mqtt://${MQTT_BROKER}:${MQTT_PORT}",
+          "mqv:filter": "floating_island/stm32/properties/temperature",
+          "op": "observeproperty",
+          "mqv:retain": true
+        }
+      ]
+    },
+    "humidity": {
+      "title": "Humidity",
+      "type": "number",
+      "unit": "%RH",
+      "observable": true,
+      "forms": [
+        {
+          "href": "mqtt://${MQTT_BROKER}:${MQTT_PORT}",
+          "mqv:filter": "floating_island/stm32/properties/humidity",
+          "op": "observeproperty",
+          "mqv:retain": true
+        }
+      ]
+    },
+    "pressure": {
+      "title": "Atmospheric Pressure",
+      "type": "number",
+      "unit": "hPa",
+      "observable": true,
+      "forms": [
+        {
+          "href": "mqtt://${MQTT_BROKER}:${MQTT_PORT}",
+          "mqv:filter": "floating_island/stm32/properties/pressure",
+          "op": "observeproperty",
+          "mqv:retain": true
+        }
+      ]
+    },
+    "illuminance": {
+      "title": "Illuminance",
+      "type": "number",
+      "unit": "lux",
+      "observable": true,
+      "forms": [
+        {
+          "href": "mqtt://${MQTT_BROKER}:${MQTT_PORT}",
+          "mqv:filter": "floating_island/stm32/properties/illuminance",
+          "op": "observeproperty",
+          "mqv:retain": true
+        }
+      ]
+    },
+    "pm25": {
+      "title": "PM2.5",
+      "type": "number",
+      "unit": "ug/m3",
+      "observable": true,
+      "forms": [
+        {
+          "href": "mqtt://${MQTT_BROKER}:${MQTT_PORT}",
+          "mqv:filter": "floating_island/stm32/properties/pm25",
+          "op": "observeproperty",
+          "mqv:retain": true
+        }
+      ]
+    }
+  },
+  "actions": {
+    "configure_rule_engine": {
+      "title": "Configure Edge Rule Engine",
+      "description": "Dynamically configure the trigger conditions and action rules on the STM32 edge node.",
+      "input": {
+        "type": "object",
+        "properties": {
+          "op": {
+            "type": "string",
+            "enum": ["add", "delete", "update", "clear_all"]
+          },
+          "rule_id": { "type": "integer" },
+          "enabled": { "type": "boolean", "default": true },
+          "logic": {
+            "type": "string",
+            "enum": ["AND", "NONE"]
+          },
+          "conditions": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "source": {
+                  "type": "string",
+                  "enum": [
+                    "temperature", "humidity", "pressure",
+                    "illuminance", "pm25", "audio_confidence", "motion"
+                  ]
+                },
+                "operator": {
+                  "type": "string",
+                  "enum": [">", "<", "=="]
+                },
+                "threshold": { "type": "number" }
+              },
+              "required": ["source", "operator", "threshold"]
+            }
+          },
+          "action": {
+            "type": "object",
+            "properties": {
+              "target_topic": {
+                "type": "string",
+                "description": "MQTT topic the STM32 will publish to when the rule fires."
+              },
+              "payload": {
+                "type": "object",
+                "description": "JSON payload to publish."
+              }
+            },
+            "required": ["target_topic", "payload"]
+          }
+        },
+        "required": ["op"]
+      },
+      "forms": [
+        {
+          "href": "mqtt://${MQTT_BROKER}:${MQTT_PORT}",
+          "mqv:topic": "floating_island/stm32/actions/trigger_config",
+          "op": "invokeaction",
+          "mqv:qos": 1
+        }
+      ]
+    }
+  },
+  "events": {
+    "audio_anomaly_detected": {
+      "title": "Bird Audio AI Trigger",
+      "data": { "type": "integer" },
+      "forms": [
+        {
+          "href": "mqtt://${MQTT_BROKER}:${MQTT_PORT}",
+          "mqv:filter": "floating_island/stm32/events/audio_trigger",
+          "op": "subscribeevent",
+          "mqv:qos": 0
+        }
+      ]
+    },
+    "motion_detected": {
+      "title": "PIR Motion Trigger",
+      "data": {
+        "type": "string",
+        "format": "date-time"
+      },
+      "forms": [
+        {
+          "href": "mqtt://${MQTT_BROKER}:${MQTT_PORT}",
+          "mqv:filter": "floating_island/stm32/events/motion_trigger",
+          "op": "subscribeevent",
+          "mqv:qos": 0
+        }
+      ]
+    }
+  }
+}

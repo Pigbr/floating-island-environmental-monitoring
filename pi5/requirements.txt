@@ -1,0 +1,8 @@
+# GStreamer + Hailo are usually system packages; install them via apt:
+#   sudo apt install python3-gi gstreamer1.0-tools gstreamer1.0-plugins-*
+# Plus follow the Hailo-8 SDK installer for `hailo`, `hailo_apps`, hailort
+#
+# The packages below are pure-Python and pip-installable.
+
+paho-mqtt>=2.0
+python-dotenv>=1.0

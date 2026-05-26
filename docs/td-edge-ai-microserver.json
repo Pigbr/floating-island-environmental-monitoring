@@ -1,0 +1,86 @@
+{
+  "@context": [
+    "https://www.w3.org/2022/wot/td/v1.1",
+    {
+      "mqv": "https://www.w3.org/2022/wot/mqtt#",
+      "saref": "https://w3id.org/saref#"
+    }
+  ],
+  "id": "urn:dev:mac:pi5-edge-server-01",
+  "title": "Edge AI Micro-Server",
+  "@type": ["Thing", "saref:Device"],
+  "securityDefinitions": {
+    "basic_sc": {
+      "scheme": "basic",
+      "in": "header"
+    }
+  },
+  "security": "basic_sc",
+  "properties": {
+    "cpu_temperature": {
+      "title": "CPU Temperature",
+      "type": "number",
+      "unit": "Cel",
+      "observable": true,
+      "forms": [
+        {
+          "href": "mqtt://${MQTT_BROKER}:${MQTT_PORT}",
+          "mqv:filter": "building/pi5/properties/cpu_temperature",
+          "op": "observeproperty",
+          "mqv:retain": true
+        }
+      ]
+    },
+    "battery_level": {
+      "title": "Battery Level",
+      "description": "UPS battery percentage",
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 100,
+      "unit": "%",
+      "observable": true,
+      "forms": [
+        {
+          "href": "mqtt://${MQTT_BROKER}:${MQTT_PORT}",
+          "mqv:filter": "building/pi5/properties/battery_level",
+          "contentType": "application/json",
+          "op": "observeproperty",
+          "mqv:retain": true
+        }
+      ]
+    }
+  },
+  "actions": {
+    "start_vision_inference": {
+      "title": "Start RTSP Inference",
+      "forms": [
+        {
+          "href": "mqtt://${MQTT_BROKER}:${MQTT_PORT}",
+          "mqv:topic": "building/pi5/actions/start_inference",
+          "op": "invokeaction",
+          "mqv:qos": 0
+        }
+      ]
+    }
+  },
+  "events": {
+    "vision_recognition_result": {
+      "title": "Final AI Recognition Result",
+      "data": {
+        "type": "object",
+        "properties": {
+          "species": { "type": "string" },
+          "count": { "type": "integer" }
+        }
+      },
+      "forms": [
+        {
+          "href": "mqtt://${MQTT_BROKER}:${MQTT_PORT}",
+          "mqv:filter": "building/pi5/events/recognition_result",
+          "op": "subscribeevent",
+          "mqv:qos": 1
+        }
+      ]
+    }
+  }
+}
