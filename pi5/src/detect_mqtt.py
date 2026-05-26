@@ -11,6 +11,7 @@ Online/offline state is reported via MQTT LWT and a 30-second heartbeat
 so the device registry can mark this node down without polling.
 """
 
+import argparse
 import csv
 import json
 import os
@@ -49,12 +50,15 @@ TOPIC_STATUS = os.environ.get("PI5_STATUS_TOPIC", f"/device/{DEVICE_ID}/status")
 INFERENCE_DURATION_SEC = 30
 HEARTBEAT_INTERVAL_SEC = 30
 
-# Classes + threshold come from a JSON file so you can swap models without
-# editing source. The file shape is:
+# We want to read the same --labels-json file Hailo's GStreamerDetectionApp
+# already consumes from argv (for its internal label map), so we peek at the
+# argument list without disturbing the parent parser. The JSON shape is:
 #     { "detection_threshold": 0.4, "max_boxes": 100,
 #       "labels": ["unlabeled", "ClassA", "ClassB", ...] }
-LABELS_PATH = os.environ.get("LABELS_PATH", "./labels_3nc.json")
-with open(LABELS_PATH, "r", encoding="utf-8") as _f:
+_peek = argparse.ArgumentParser(add_help=False)
+_peek.add_argument("--labels-json", default="labels.json")
+_args, _ = _peek.parse_known_args()
+with open(_args.labels_json, "r", encoding="utf-8") as _f:
     _labels_cfg = json.load(_f)
 CONFIDENCE_THRESHOLD = float(_labels_cfg.get("detection_threshold", 0.5))
 TARGET_CLASSES = [lbl for lbl in _labels_cfg["labels"] if lbl != "unlabeled"]
