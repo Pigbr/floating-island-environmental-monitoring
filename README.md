@@ -67,8 +67,8 @@ Then:
 
 ```bash
 # 1. clone
-git clone https://github.com/Pigbr/wot-iot-platform.git
-cd wot-iot-platform
+git clone https://github.com/Pigbr/floating-island-environmental-monitoring.git
+cd floating-island-environmental-monitoring
 
 # 2. fill in your own values
 cp .env.example .env

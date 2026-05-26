@@ -49,7 +49,7 @@ The script inherits its CLI from Hailo's `GStreamerDetectionApp`. Two common pat
 cd ~/hailo-apps-infra/
 source setup_env.sh
 export DISPLAY=:0        # only needed if you want a preview window
-cd ~/wot-iot-platform/pi5
+cd ~/floating-island-environmental-monitoring/pi5
 
 # 2a. Run with the Raspberry Pi camera as input, 2-class bird model
 python src/detect_mqtt.py \
