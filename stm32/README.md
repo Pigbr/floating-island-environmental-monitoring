@@ -1,13 +1,13 @@
 # STM32 Edge Firmware
 
 Two STM32CubeIDE projects, both for the **STM32F407VG Discovery Board** (Cortex-M4F).
-Right now they run on separate boards; the next step is to merge them into one image so a single MCU runs both sensors+WiFi+rule engine and the audio CNN concurrently.
 
 | Project | Status | Role |
 |---|---|---|
-| [`M4/`](./M4/) | working | BME280 + BH1750 + PMS7003 + PIR + ESP8266 WiFi + dynamic Rule Engine |
-| [`audio_RTOS/`](./audio_RTOS/) | working (standalone) | I²S microphone + MFCC + X-CUBE-AI TFLite (int8) bird-call CNN |
-| merged image | planned | both above + FreeRTOS task isolation, see "Integration plan" below |
+| [`M4/`](./M4/) | **merged** (source-level), pending CubeMX + hardware verification | Environment sensors + ESP8266 WiFi + dynamic rule engine + I²S microphone + MFCC + X-CUBE-AI bird-call CNN |
+| [`audio_RTOS/`](./audio_RTOS/) | reference / standalone | Original isolated audio pipeline — kept until the merged M4 firmware is verified on hardware, then can be deleted |
+
+The audio pipeline has been source-merged into `M4/`. To finish the integration in STM32CubeIDE see [`M4/INTEGRATION_NOTES.md`](./M4/INTEGRATION_NOTES.md) — it lists the CubeMX peripheral changes, build-system include paths, and the memory budget you need to verify.
 
 ## Setup (both projects)
 
@@ -84,21 +84,21 @@ Standalone project. Real-time inference pipeline:
 
 All large buffers (`mel_matrix`, `fft_buffer`, `cnn_input_image`, etc.) are global, not stack-allocated, to keep the FreeRTOS task stack small.
 
-## Integration plan (next step)
+## Integration status
 
-The merged firmware needs to run both pipelines on the same chip:
+The merged M4 project source-side integration is done:
 
-- Audio: I²S + DMA + CMSIS-DSP MFCC + X-CUBE-AI inference (memory- and CPU-heavy)
-- Environment: BME280/BH1750/PMS7003 polling, PIR ISR, ESP8266 AT-driver, rule engine, MQTT publish
+| Step | State |
+|---|---|
+| 1. Base = M4 project (WiFi + rule engine + MQTT + sensors) | ✓ |
+| 2. Audio MFCC + X-CUBE-AI files copied into M4 | ✓ |
+| 3. New FreeRTOS task `vAudioInference_Task` added at priority 3, stack 2048 words | ✓ |
+| 4. Rule engine `RuleSource_t` extended with `SRC_AUDIO`; JSON parser accepts `"source":"audio_confidence"` | ✓ |
+| 5. On bird detection, publish to `/stm32-01/events/audio_trigger` | ✓ |
+| 6. RAM budget audit | documented in INTEGRATION_NOTES.md — verify on the linker map |
+| 7. DMA channel check | I²S2 RX uses DMA1 stream 3, ESP8266 USART2 uses stream 5; no conflict, but still verify in CubeMX after enabling I²S2 |
+| 8. CubeMX `.ioc` updates (enable I²S2, configure DMA, enable X-CUBE-AI) | TODO — see INTEGRATION_NOTES.md |
+| 9. CubeIDE include paths / build settings | TODO — see INTEGRATION_NOTES.md |
+| 10. Hardware bring-up | TODO |
 
-The rough plan:
-
-1. Reuse the M4 project as the base (it already has WiFi + rule engine + MQTT + sensors).
-2. Copy `audio_RTOS`'s `Compute_MFCC_CMSIS`, `Process_Audio_Chunk`, and X-CUBE-AI integration into the M4 project.
-3. Add a new FreeRTOS task `vAudioInference_Task` at high priority that consumes I²S DMA half/full notifications and emits a new `SRC_AUDIO_CONFIDENCE` value into the rule engine state.
-4. Extend the rule engine `RuleSource_t` enum and JSON parser to accept `"source":"audio_confidence"` (already declared in the WoT TD).
-5. When the CNN says "bird" with confidence > threshold, publish to `/stm32-01/events/audio_trigger` so Pi5 can pick it up via the existing rule flow.
-6. Audit RAM: the 32×40 + 40×513 + 32×32 float buffers plus FreeRTOS heap + ESP8266 RX buffer must fit in 192 KB SRAM; expect to drop some sensor tasks to lower priority or move large buffers to CCMRAM.
-7. Audit DMA channels and timer use — I²S uses DMA1 stream 3, ESP8266 USART uses DMA1 streams as well, check for conflicts in `.ioc`.
-
-When that's done, the `audio_anomaly_detected` event in the Thing Description becomes real and the LLM agent can pair it with vision inference via the same `setup_rule` mechanism.
+The `audio_anomaly_detected` event in the Thing Description now has a real on-device path. After CubeMX is updated and the merged firmware is verified on the Discovery board, the LLM agent can build compound rules like `audio_confidence > 0.7 AND motion == 1 → start Pi5 vision inference` via the existing `setup_stm32_to_pi5_rule` tool.

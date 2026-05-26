@@ -34,6 +34,7 @@
 #include "bh1750.h"
 #include "bme280.h"
 #include "pir.h"
+#include "audio.h"      /* I2S + MFCC + X-CUBE-AI integration */
 #include "device_td.h"  /* W3C WoT Thing Description; definition in device_td.c */
 #include <stdio.h>
 #include <string.h>
@@ -123,6 +124,10 @@ int main(void)
       printf("FATAL: RTOS Resources Creation Failed!\r\n");
   }
 
+  /* Initialise CMSIS-DSP + X-CUBE-AI before scheduler starts.
+   * NOTE: I2S2 + DMA1 stream 3 must be enabled in the .ioc — see INTEGRATION_NOTES.md. */
+  Audio_Init();
+
   xTaskCreate(vPMS7003_Task, "PMS_Task", 256, NULL, 1, NULL);
   xTaskCreate(vBH1750_Task, "lum_Task", 256, NULL, 1, NULL);
   xTaskCreate(vBME280_Task, "temp_hum_press_Task", 256, NULL, 1, NULL);
@@ -130,6 +135,7 @@ int main(void)
   xTaskCreate(vPIR_Task, "pir_Task", 256, NULL, 2, NULL);
   xTaskCreate(vHeartbeat_Task, "Heartbeat", 256, NULL, 2, NULL);
 
+  xTaskCreate(vAudioInference_Task, "AudioTask", 2048, NULL, 3, NULL);
 
   xTaskCreate(vRuleEvaluation_Task, "rule_Task", 512, NULL, 3, NULL);
   xTaskCreate(vRuleEngine_Task, "RuleEngine", 2048, NULL, 3, NULL);
